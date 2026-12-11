@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: Cite the software and report the release or Git commit used. Cite the applicable methodological sources
+  listed in the README.
+type: software
+title: 'Tools: MATLAB utilities for choice modelling and statistical inference'
+authors:
+- family-names: Czajkowski
+  given-names: Mikołaj
+  orcid: https://orcid.org/0000-0001-5118-2308
+- family-names: Buczyński
+  given-names: Mateusz
+- family-names: Budziński
+  given-names: Wiktor
+- name: Tools contributors
+repository-code: https://github.com/czaj/Tools
+url: https://github.com/czaj/Tools
+references:
+- type: article
+  authors:
+  - family-names: Fieller
+    given-names: E. C.
+  title: Some Problems in Interval Estimation
+  doi: 10.1111/j.2517-6161.1954.tb00159.x
+  journal: 'Journal of the Royal Statistical Society Series B: Statistical Methodology'
+  year: 1954
+- type: article
+  authors:
+  - family-names: Czajkowski
+    given-names: Mikołaj
+  - family-names: Budziński
+    given-names: Wiktor
+  title: Simulation error in maximum likelihood estimation of discrete choice models
+  doi: 10.1016/j.jocm.2019.04.003
+  journal: Journal of Choice Modelling
+  year: 2019
