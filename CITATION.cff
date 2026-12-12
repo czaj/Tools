@@ -12,6 +12,7 @@ authors:
 - family-names: Budziński
   given-names: Wiktor
 - name: Tools contributors
+doi: 10.5281/zenodo.25133482
 repository-code: https://github.com/czaj/Tools
 url: https://github.com/czaj/Tools
 references:
