@@ -1,0 +1,44 @@
+{
+  "title": "Tools: MATLAB utilities for choice modelling and statistical inference",
+  "upload_type": "software",
+  "description": "<p>MATLAB utilities used by the <a href=\"https://github.com/czaj/DCE\">DCE</a> package and other choice modelling code: numerical derivatives and Hessian diagnostics, simulation (Monte Carlo) error diagnostics, confidence sets for ratios of coefficients (Fieller, delta method, simulation), data preparation for discrete choice experiments, and formatting of results.</p><p>Please cite the software (with the version used) and the methodological sources listed in the README. Bundled third-party routines keep their own licences and attributions.</p>",
+  "creators": [
+    {
+      "name": "Czajkowski, Mikołaj",
+      "affiliation": "University of Warsaw",
+      "orcid": "0000-0001-5118-2308"
+    },
+    {
+      "name": "Buczyński, Mateusz",
+      "affiliation": "University of Warsaw"
+    },
+    {
+      "name": "Budziński, Wiktor",
+      "affiliation": "University of Warsaw"
+    }
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "keywords": [
+    "choice modelling",
+    "statistical inference",
+    "Fieller method",
+    "delta method",
+    "simulation error",
+    "MATLAB"
+  ],
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "identifier": "10.1016/j.jocm.2019.04.003",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ],
+  "communities": [
+    {
+      "identifier": "czaj"
+    }
+  ]
+}
