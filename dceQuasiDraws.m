@@ -9,6 +9,7 @@ validateattributes(E.NRep,{'numeric'},{'scalar','integer','positive','finite'});
 validateattributes(E.Seed1,{'numeric'},{'scalar','integer','nonnegative','<',2^32,'finite'});
 validateattributes(E.HaltonSkip,{'numeric'},{'scalar','integer','nonnegative','finite'});
 validateattributes(E.HaltonLeap,{'numeric'},{'scalar','integer','nonnegative','finite'});
+assert(isscalar(E.HaltonShift) && ismember(double(E.HaltonShift),[0 1]),'DCE:Draws:Shift','HaltonShift must be 0 or 1.');
 assert(isscalar(E.Draws) && ismember(E.Draws,3:6),'DCE:Draws:Type','QMC Draws must be 3, 4, 5 or 6.');
 assert((ischar(E.SobolLayout) || isstring(E.SobolLayout)) && ...
     ismember(string(E.SobolLayout),["respondent","global"]),'DCE:Draws:Layout','SobolLayout must be respondent or global.');
@@ -44,6 +45,14 @@ else
             U((k-1)*R+(1:R),:)=net(randomNet,R);
         end
     end
+end
+if E.Draws<5 && E.HaltonShift
+    % Randomized Halton (Cranley-Patterson rotation): one uniform shift per
+    % dimension, modulo 1, from its own stream seeded by Seed1. Draw sets
+    % with different seeds are then independent randomized nets of the same
+    % Halton (or RR2) sequence, as in Czajkowski and Budzinski (2019).
+    shift=rand(RandStream('mrg32k3a','Seed',E.Seed1),1,dimension);
+    U=mod(U+shift,1);
 end
 assert(all(isfinite(U),'all') && all(U>=0 & U<=1,'all'),'DCE:Draws:Range','Invalid uniform QMC points.');
 % Do not drop a Sobol point to avoid infinite inverse-CDF values.

@@ -24,6 +24,22 @@ end
 E.Draws=5;E.NRep=32;E.HaltonSkip=0;
 U=dceQuasiDraws(E,3);assert(all(U>0 & U<1,'all') && all(isfinite(norminv(U)),'all'));
 assert(isequal(U(1:32,:),U(33:64,:)) && U(1,1)==eps/2);
-E=dceSimulationDefaults(struct('Draws',3));assert(E.NRep==1000 && E.HaltonSkip==1);
+E=dceSimulationDefaults(struct('Draws',3));assert(E.NRep==1000 && E.HaltonSkip==1 && E.HaltonShift==0);
+% Randomized Halton: a seeded shift per dimension, modulo 1; the global stream is untouched.
+for type=[3 4]
+    e=struct('NP',5,'NRep',40,'Draws',type,'Seed1',101,'HaltonSkip',15,'HaltonLeap',0);
+    plain=dceQuasiDraws(e,6);e.HaltonShift=1;
+    before=rng;S=dceQuasiDraws(e,6);
+    s=rand(RandStream('mrg32k3a','Seed',101),1,6);
+    expected=mod(plain+s,1);expected(expected==0)=eps/2;
+    assert(max(abs(S-expected),[],'all')<1e-15 && ~isequal(S,plain));
+    assert(isequal(S,dceQuasiDraws(e,6)) && isequal(S(81:120,:),dceQuasiDraws(e,6,3)));
+    e.Seed1=102;T=dceQuasiDraws(e,6);assert(~isequal(S,T));
+    d=T-S;d=mod(d,1);assert(max(abs(d-d(1,:)),[],'all')<1e-12);   % same net, other shift
+    rng(before);
+end
+e=struct('NP',2,'NRep',8,'Draws',6,'Seed1',5,'HaltonShift',1);
+e0=e;e0.HaltonShift=0;assert(isequal(dceQuasiDraws(e,3),dceQuasiDraws(e0,3)));   % Sobol unaffected
+fprintf('QMC_HALTON_SHIFT_TESTS_PASS\n');
 fprintf('QMC_DEFAULTS_PREFIX_BALANCE_SEED_BLOCK_LEGACY_ENDPOINT_TESTS_PASS\n');
 end

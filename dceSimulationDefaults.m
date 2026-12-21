@@ -9,6 +9,7 @@ if ~isfield(E,'HaltonSkip') || isempty(E.HaltonSkip)
     E.HaltonSkip=double(~sobol);
 end
 if ~isfield(E,'HaltonLeap') || isempty(E.HaltonLeap),E.HaltonLeap=0;end
+if ~isfield(E,'HaltonShift') || isempty(E.HaltonShift),E.HaltonShift=0;end
 if ~isfield(E,'SobolLayout') || isempty(E.SobolLayout),E.SobolLayout='respondent';end
 if ~isfield(E,'Seed1') || isempty(E.Seed1),E.Seed1=179424673;end
 end
