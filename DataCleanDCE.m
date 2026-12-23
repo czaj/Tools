@@ -265,8 +265,8 @@ if isfield(EstimOpt,'RealMin') == 0 || ~ismember(EstimOpt.RealMin,0:3)
     EstimOpt.RealMin = 0;
 end
 
-if ~ismember(EstimOpt.Draws,1:6)
-    EstimOpt.Draws = 6; % 1 - pseudo-random, 2 - Latin Hypercube, 3 - Halton, 4 - Halton RR scrambled, 5 - Sobol, 6 - Sobol MAO scrambled
+if ~ismember(EstimOpt.Draws,1:7)
+    EstimOpt.Draws = 6; % 1 - pseudo-random, 2 - Latin Hypercube, 3 - Halton, 4 - Halton RR scrambled, 5 - Sobol, 6 - Sobol MAO scrambled, 7 - modified Latin hypercube (MLHS)
 end
 if isfield(EstimOpt,'NSdSim') == 0 || isempty(EstimOpt.NSdSim)
     EstimOpt.NSdSim = 1e4; % number of draws for simulating standard deviations

@@ -41,5 +41,25 @@ end
 e=struct('NP',2,'NRep',8,'Draws',6,'Seed1',5,'HaltonShift',1);
 e0=e;e0.HaltonShift=0;assert(isequal(dceQuasiDraws(e,3),dceQuasiDraws(e0,3)));   % Sobol unaffected
 fprintf('QMC_HALTON_SHIFT_TESTS_PASS\n');
+% MLHS (Draws = 7): one point per stratum, one shift per respondent and
+% dimension, respondent substreams, seed-dependent, global stream untouched.
+e=struct('NP',6,'NRep',50,'Draws',7,'Seed1',2027);
+before=rng;rand(3,1);mid=rng;M=dceQuasiDraws(e,4);assert(isequal(rng,mid));rng(before);
+assert(isequal(size(M),[300 4]) && all(M>0 & M<1,'all'));
+for n=1:6
+    m=M((n-1)*50+(1:50),:);
+    for j=1:4
+        k=floor(m(:,j)*50);assert(isequal(sort(k)',0:49));
+        off=m(:,j)*50-k;assert(max(abs(off-off(1)))<1e-12);
+    end
+end
+assert(~isequal(M(1:50,:),M(51:100,:)) && ~issorted(M(1:50,1)));
+assert(isequal(M,dceQuasiDraws(e,4)) && isequal(M(151:200,:),dceQuasiDraws(e,4,4)));
+assert(isequal(dceQuasiDraws(e,4,[5 2]),[M(201:250,:);M(51:100,:)]));
+e2=e;e2.NP=9;W=dceQuasiDraws(e2,4);assert(isequal(W(1:300,:),M));
+e2=e;e2.Seed1=2028;assert(~isequal(M,dceQuasiDraws(e2,4)));
+e2=e;e2.HaltonShift=1;e2.HaltonSkip=15;assert(isequal(M,dceQuasiDraws(e2,4)));
+E=dceSimulationDefaults(struct('Draws',7));assert(E.NRep==1000);
+fprintf('QMC_MLHS_TESTS_PASS\n');
 fprintf('QMC_DEFAULTS_PREFIX_BALANCE_SEED_BLOCK_LEGACY_ENDPOINT_TESTS_PASS\n');
 end
