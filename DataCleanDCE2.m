@@ -93,13 +93,13 @@ if sum(MissingP) > 0 % respondents with 0 NCTs - remove from INPUT
         tmp = INPUT.(INPUT_fields{i});
         if isempty(tmp)
             continue
-        elseif isequal(INPUT_fields{i},'TIMES') % || isequal(INPUT_fields{i},'W')
+        elseif isequal(INPUT_fields{i},'TIMES') || size(tmp,1) == EstimOpt.NP % one row for each respondent: TIMES, Crds and Crds2 (GWMNL)
             if isscalar(tmp)
                 continue
             else
                 tmp(reshape(MissingP,[size(MissingP,3),1]),:) = [];
             end
-        else
+        elseif size(tmp,1) == numel(MissingPrep) % a field with another number of rows is left as it is
             tmp(MissingPrep,:) = [];
         end
         INPUT.(INPUT_fields{i}) = tmp;
@@ -162,7 +162,7 @@ if alt_sort
     idx_missing_alt = reshape(MissingAlt, size(INPUT.MissingInd));
     fields = fieldnames(INPUT);    
     for i = 1:numel(fields) 
-        if isequal(fields{i},'TIMES') % we do not sort  TIMES     
+        if isequal(fields{i},'TIMES') || size(INPUT.(fields{i}),1) ~= EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP % we do not sort TIMES and other fields that have no row for each alternative
             continue
         else
             tmp = [INPUT.(fields{i}),idx_missing_alt];

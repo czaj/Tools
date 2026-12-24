@@ -12,10 +12,11 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt)
 %   ("long" format), sorted by respondent, then by choice task, then by
 %   alternative. Every respondent has EstimOpt.NCT choice tasks and every
 %   choice task EstimOpt.NAlt alternatives, so that every field has
-%   NAlt*NCT*NP rows: rows 1 to NAlt are the first choice task of the first
-%   respondent, the next NAlt rows are his or her second choice task, and
-%   the second respondent begins after NAlt*NCT rows. The respondent and the
-%   choice task of a row are taken from its position, from nothing else.
+%   NAlt*NCT*NP rows (Crds and Crds2 excepted): rows 1 to NAlt are the first
+%   choice task of the first respondent, the next NAlt rows are his or her
+%   second choice task, and the second respondent begins after NAlt*NCT
+%   rows. The respondent and the choice task of a row are taken from its
+%   position, from nothing else.
 %
 %     Y           1 in the row of the chosen alternative, 0 in the rows of
 %                 the other alternatives of the choice task (required)
@@ -29,7 +30,9 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt)
 %     Xstr        variables of the structural equations (hybrid models)
 %     Xmea        indicators of the measurement equations (hybrid models)
 %     Xmea_exp    additional covariates of the measurement equations
-%     W           weights
+%     W           weights (finite, not negative)
+%     Crds, Crds2 coordinates of the respondents (GWMNL): the only fields
+%                 with one row for each respondent
 %     MissingInd  1 in the rows that are not used, 0 in the other rows
 %     ID, CT, ALT identifiers of the respondent, the choice task and the
 %                 alternative of each row. Optional and used for one purpose
@@ -189,13 +192,13 @@ if sum(MissingP) > 0 % respondents with 0 NCTs - remove from INPUT
         tmp = INPUT.(INPUT_fields{i});
         if isempty(tmp)
             continue
-        elseif isequal(INPUT_fields{i},'TIMES') % || isequal(INPUT_fields{i},'W')
+        elseif isequal(INPUT_fields{i},'TIMES') || size(tmp,1) == EstimOpt.NP % one row for each respondent: TIMES, Crds and Crds2 (GWMNL)
             if isscalar(tmp)
                 continue
             else
                 tmp(reshape(MissingP,[size(MissingP,3),1]),:) = [];
             end
-        else
+        elseif size(tmp,1) == numel(MissingPrep) % a field with another number of rows is left as it is
             tmp(MissingPrep,:) = [];
         end
         INPUT.(INPUT_fields{i}) = tmp;
@@ -258,7 +261,7 @@ if alt_sort
     idx_missing_alt = reshape(MissingAlt, size(INPUT.MissingInd));
     fields = fieldnames(INPUT);    
     for i = 1:numel(fields) 
-        if isequal(fields{i},'TIMES') % we do not sort  TIMES     
+        if isequal(fields{i},'TIMES') || size(INPUT.(fields{i}),1) ~= EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP % we do not sort TIMES and other fields that have no row for each alternative
             continue
         else
             tmp = [INPUT.(fields{i}),idx_missing_alt];

@@ -100,7 +100,7 @@ The list covers the code written for this library. `help <function>` shows the h
 
 `help DataCleanDCE` has the full description; in short:
 
-- One row for every alternative of every choice task of every respondent, sorted by respondent, then by choice task, then by alternative. Every field of `INPUT` has `EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP` rows. The models take the respondent and the choice task of a row from its position and from nothing else.
+- One row for every alternative of every choice task of every respondent, sorted by respondent, then by choice task, then by alternative. Every field of `INPUT` has `EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP` rows, except the coordinates `Crds` and `Crds2` of GWMNL, which have one row for each respondent. The models take the respondent and the choice task of a row from its position and from nothing else.
 - `INPUT.Y` is 1 in the row of the chosen alternative and 0 in the other rows of the choice task; `INPUT.Xa` holds the attributes, one column for each parameter (no constant is added). `INPUT.Xm`, `Xs`, `Xt`, `Xc`, `Xstr`, `Xmea`, `Xmea_exp` and `W` are optional.
 - A choice task without an answer keeps its rows, with `NaN` in `INPUT.Y` or 1 in `INPUT.MissingInd` in all of them; an alternative that was not available has `NaN` in `INPUT.Y` or 1 in `INPUT.MissingInd` in its row.
 - `INPUT.ID`, `INPUT.CT` and `INPUT.ALT` (identifiers of the respondent, the choice task and the alternative of each row; numbers, strings or categories) are optional. If they are given, the order of the rows is checked against them. Without them a data set sorted by choice task first cannot be told from a correct one.
