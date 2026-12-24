@@ -189,6 +189,20 @@ function [der,errest,finaldelta] = derivest(fun,x0,varargin)
 % e-mail: woodchips@rochester.rr.com
 % Release: 1.0
 % Release date: 12/27/2006
+%
+% Modified in the Tools repository (github.com/czaj/Tools), December 2026.
+% The change is marked "Tools modification" in the code below.
+%   Functions with a floor or a limit, such as log(max(p,realmin)) or the
+%   likelihood of a mixture in which one component stops contributing, have
+%   the same value on both sides of x0 at the largest steps (up to
+%   MaxStep = 100 times x0). The central differences of an odd derivative
+%   are then exactly 0 there, the Romberg extrapolation of four such steps
+%   is 0 with a predicted error of 0, and the rule "lowest predicted error"
+%   returned the derivative 0 and the largest step. Now the largest steps at
+%   which the function has one and the same finite value on both sides of x0
+%   are left out, if there are two or more of them and the function is not
+%   constant at all steps, and as many smaller steps are added. Without
+%   such steps the computation is the original one, to the last bit.
 
 par.DerivativeOrder = 1;
 par.MethodOrder = 4;
@@ -350,6 +364,7 @@ finaldelta = der;
 for i = 1:n
   x0i = x0(i);
   h = par.NominalStep(i);
+  deltai = delta; % Tools modification: the steps used for this element
 
   % a central, forward or backwards differencing rule?
   % f_del is the set of all the function evaluations we
@@ -368,6 +383,29 @@ for i = 1:n
       for j = 1:numel(delta)
         f_plusdel(j) = fun(x0i+h*delta(j));
         f_minusdel(j) = fun(x0i-h*delta(j));
+      end
+    end
+    
+    % Tools modification: leave out the largest steps at which the
+    % function is saturated (see the header) and add smaller ones
+    if isempty(par.FixedStep) && ismember(par.DerivativeOrder,[1 3])
+      nsat = saturatedsteps(f_plusdel,f_minusdel);
+      if nsat > 0
+        deltax = delta(end)*par.StepRatio.^(-(1:nsat)');
+        if strcmpi(par.Vectorized,'yes')
+          f_plusx = fun(x0i+h*deltax);
+          f_minusx = fun(x0i-h*deltax);
+        else
+          f_plusx = zeros(size(deltax));
+          f_minusx = zeros(size(deltax));
+          for j = 1:nsat
+            f_plusx(j) = fun(x0i+h*deltax(j));
+            f_minusx(j) = fun(x0i-h*deltax(j));
+          end
+        end
+        f_plusdel = [reshape(f_plusdel(nsat+1:end),[],1);f_plusx(:)];
+        f_minusdel = [reshape(f_minusdel(nsat+1:end),[],1);f_minusx(:)];
+        deltai = [delta(nsat+1:end);deltax];
       end
     end
     
@@ -419,7 +457,7 @@ for i = 1:n
   der_init = vec2mat(f_del,ne,nfda)*fdarule.';
 
   % scale to reflect the local delta
-  der_init = der_init(:)./(h*delta(1:ne)).^par.DerivativeOrder;
+  der_init = der_init(:)./(h*deltai(1:ne)).^par.DerivativeOrder;
   
   % Each approximation that results is an approximation
   % of order par.DerivativeOrder to the desired derivative.
@@ -454,7 +492,7 @@ for i = 1:n
     der_romb(trim) = [];
     tags(trim) = [];
     errors = errors(tags);
-    trimdelta = delta(tags);
+    trimdelta = deltai(tags);
     
     [errest(i),ind] = min(errors);
     
@@ -468,6 +506,22 @@ for i = 1:n
 end
 
 end % mainline end
+
+% ============================================
+% subfunction - saturated steps (Tools modification)
+% ============================================
+function nsat = saturatedsteps(f_plus,f_minus)
+% number of the largest steps (the first elements) at which the function
+% has one and the same finite value on both sides of x0. Returns 0 if that
+% holds at the largest step only, or at all steps (a constant function)
+f_plus = f_plus(:);
+f_minus = f_minus(:);
+nsat = find(~(f_plus == f_minus & f_plus == f_plus(1) & isfinite(f_plus)),1) - 1;
+if isempty(nsat) || nsat < 2
+  nsat = 0;
+end
+
+end % saturatedsteps
 
 % ============================================
 % subfunction - romberg extrapolation

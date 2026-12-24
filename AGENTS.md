@@ -35,3 +35,5 @@ Tools is the shared MATLAB helper library of the packages at github.com/czaj. DC
 ## Code written by others: do not edit
 
 `DERIVESTsuite/`, `mmx_package/`, `mtimesx/`, `bubbleplot/`, `Ordered_Probit/`, `cprintf.m`, `rgb.m`, `histcn.m`, `nearestSPD.m`, `normalize2.m`. Of these the packages call only `jacobianest` and `hessian` (DERIVESTsuite), `cprintf`, `rgb` and `nearestSPD`.
+
+One exception exists and has to be kept: `DERIVESTsuite/derivest.m` and `DERIVESTsuite/jacobianest.m` carry changes marked "Tools modification" (the argument `BActive`, and the treatment of steps at which a function with a floor is flat; README, "Changes to DERIVESTsuite"). Without the second one `HessEstFix = 2` and `3` return wrong standard errors for likelihoods with a floor and for latent class models. If the suite is ever replaced by a newer release, carry the marked blocks over and run `tests/test_derivest_saturation.m`.

@@ -65,6 +65,24 @@ function [jac,err] = jacobianest(fun,x0,BActive)
 % e-mail: woodchips@rochester.rr.com
 % Release: 1.0
 % Release date: 3/6/2007
+%
+% Modified in the Tools repository (github.com/czaj/Tools). The changes are
+% marked "Tools modification" in the code below.
+% 1. Third argument BActive (added before 2026): a vector with one element
+%    for each element of x0; the columns of jac for the elements of x0
+%    with BActive = 0 are not computed and are returned as 0.
+% 2. December 2026: functions with a floor or a limit, such as
+%    log(max(p,realmin)) or the likelihood of a mixture in which one
+%    component stops contributing, have the same value on both sides of x0
+%    at the largest steps (up to MaxStep = 100 times x0). The central
+%    differences are then exactly 0 there, the Romberg extrapolation of four
+%    such steps is 0 with a predicted error of 0, and the rule "lowest
+%    predicted error" returned the derivative 0. Now, for each element of
+%    fun, the largest steps at which it has one and the same finite value on
+%    both sides of x0 are left out, if there are two or more of them and the
+%    element is not constant at all steps, and as many smaller steps are
+%    used instead. For the elements without such steps the computation is
+%    the original one, to the last bit.
 
 % save tmp2
 
@@ -120,11 +138,38 @@ for ii = 1:numel(active_idx)
   % evaluate at each step, centered around x0_i
   % difference to give a second order estimate
   fdel = zeros(n,nsteps);
+  nsat = zeros(n,1); % Tools modification: number of saturated steps, see below
   for j = 1:nsteps
-    fdif = fun(swapelement(x0,i,x0_i + delta(j))) - ...
-        fun(swapelement(x0,i,x0_i - delta(j)));
+    fplus = fun(swapelement(x0,i,x0_i + delta(j)));
+    fminus = fun(swapelement(x0,i,x0_i - delta(j)));
+    fdif = fplus - fminus;
     
     fdel(:,j) = fdif(:);
+    
+    % Tools modification: count, for each element of fun, the largest
+    % steps at which it has one and the same finite value on both sides
+    if j == 1
+      fsat = fplus(:);
+      sat = isfinite(fsat);
+    end
+    sat = sat & fplus(:) == fsat & fminus(:) == fsat;
+    nsat = nsat + sat;
+  end
+  
+  % Tools modification: an element that is saturated at the two or more
+  % largest steps, but not at all steps, does not use these steps (see
+  % the header); as many smaller steps are evaluated instead
+  nsat(nsat < 2 | nsat == nsteps) = 0;
+  if any(nsat)
+    nextra = max(nsat);
+    delta = [delta,delta(nsteps)*StepRatio.^(-(1:nextra))];
+    fdel = [fdel,zeros(n,nextra)];
+    for j = nsteps+(1:nextra)
+      fdif = fun(swapelement(x0,i,x0_i + delta(j))) - ...
+          fun(swapelement(x0,i,x0_i - delta(j)));
+      
+      fdel(:,j) = fdif(:);
+    end
   end
   
   % these are pure second order estimates of the
@@ -139,7 +184,7 @@ for ii = 1:numel(active_idx)
   % loop here, as rombextrap coupled with the trimming
   % will get complicated otherwise.
   for j = 1:n
-    [der_romb,errest] = rombextrap(StepRatio,derest(j,:),[2 4]);
+    [der_romb,errest] = rombextrap(StepRatio,derest(j,nsat(j)+(1:nsteps)),[2 4]); % Tools modification: without the saturated steps
     
     % trim off 3 estimates at each end of the scale
     nest = length(der_romb);
