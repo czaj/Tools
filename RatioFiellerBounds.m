@@ -91,7 +91,7 @@ switch specification_case
             m1s.^2).*((m2+(-1).*(c2+c3.*m1s).*z0.^2).^2+(-1).*((-1)+2.*c1.* ...
             m1s.*z0.^2+s1m.^2.*z0.^2+m1s.^2.*s1s.^2.*z0.^2).*((-1).*m2.^2+s2.^2.* ...
             z0.^2))).^(1/2));
-        Fposit = (-1)+s2.^2.*z0.^2;
+        Fposit = s2.^2.*z0.^2 - m2.^2; % g^2 coefficient, if < 0 - interval is bounded (cost enters linearly, as in case 0)
         
     case 4
         
