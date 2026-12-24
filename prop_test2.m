@@ -11,13 +11,10 @@ elseif nargin == 3
     correct = varargin{1}; % should probably test if this is ok (true/false)
 end
 
-% Test if X1 and X2 are vectors (should also check if matrix?)
-if ~isvector(X1)
-    X1 = X1(:);
-end
-if ~isvector(X2)
-    X2 = X2(:);
-end
+% Work on column vectors (the counts below need them; row vectors and
+% matrices are reshaped)
+X1 = X1(:);
+X2 = X2(:);
 
 % Check for missing values (also Infs? test... )
 if any(isnan(X1)) || any(isnan(X2))
@@ -51,19 +48,21 @@ p0 = (nY1 + nY2) / (N1 + N2);
 % Calculate expected counts under H0
 n10 = N1 * p0;
 n20 = N2 * p0;
-observed = [nY1 N1-nY1 nY2 N2-nY2];
-expected = [n10 N1-n10 n20 N2-n20];
+% one row per category, one column per sample (every category is a row, so
+% the complements N1-nY1, N2-nY2 must not be added as further cells)
+observed = [nY1 nY2];
+expected = [n10 n20];
 
 % degrees of freedom
 df = size(u,1)-1;
 
 if correct == false
     % Standard Chi-square test
-    chi2stat = sum((observed-expected).^2 ./ expected);
+    chi2stat = sum(sum((observed-expected).^2 ./ expected));
     p = 1 - chi2cdf(chi2stat,df);
 else
     % Yates continuity correction
-    chi2stat = sum((abs(observed - expected) - 0.5).^2 ./ expected);
+    chi2stat = sum(sum((abs(observed - expected) - 0.5).^2 ./ expected));
     p = 1 - chi2cdf(chi2stat,df);
 end
 
