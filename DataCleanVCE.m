@@ -186,26 +186,26 @@ EstimOpt = dceSimulationDefaults(EstimOpt);
 if ~isfield(EstimOpt,'Seed1') || isempty(EstimOpt.Seed1),EstimOpt.Seed1 = 179424673;end
 if ~isfield(EstimOpt,'Seed2') || isempty(EstimOpt.Seed2),EstimOpt.Seed2 = 7521436817;end
 
-if isfield(EstimOpt,'ConstVarActive') == 0
+if isfield(EstimOpt,'ConstVarActive') == 0 || isempty(EstimOpt.ConstVarActive)
     EstimOpt.ConstVarActive = 0;
 end
 if isfield(EstimOpt,'Display') == 0
     EstimOpt.Display = 1;
 end
 
-if isfield(EstimOpt,'NumGrad') == 0 || (EstimOpt.NumGrad ~= 0 && EstimOpt.NumGrad ~= 1)
+if isfield(EstimOpt,'NumGrad') == 0 || ~isscalar(EstimOpt.NumGrad) || (EstimOpt.NumGrad ~= 0 && EstimOpt.NumGrad ~= 1)
     EstimOpt.NumGrad = 0; % 1 for numerical gradient, 0 for analytical
 end
 
-if ~isfield(EstimOpt,'HessEstFix') || ~ismember(EstimOpt.HessEstFix,[0 1 2 3 5])
+if ~isfield(EstimOpt,'HessEstFix') || ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,[0 1 2 3 5])
     EstimOpt.HessEstFix = 0; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian 3 - use numerical Hessian, 5 - central differences of the analytical gradient
 end
 
-if isfield(EstimOpt,'ApproxHess') == 0 || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)
+if isfield(EstimOpt,'ApproxHess') == 0 || ~isscalar(EstimOpt.ApproxHess) || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)
     EstimOpt.ApproxHess = 1;
 end
 
-if isfield(EstimOpt,'RealMin') == 0 || (EstimOpt.RealMin ~= 0 && EstimOpt.RealMin ~= 1)
+if isfield(EstimOpt,'RealMin') == 0 || ~isscalar(EstimOpt.RealMin) || (EstimOpt.RealMin ~= 0 && EstimOpt.RealMin ~= 1)
     EstimOpt.RealMin = 0;
 end
 

@@ -1,6 +1,6 @@
 function test_dataclean_options
 % DataCleanDCE, DataCleanDCE2, DataCleanDCE_MDCEV and DataCleanVCE keep the
-% options given by the user. They estimate a constants-only model with MNL or
+% options given by the user and take an empty value as not given. They estimate a constants-only model with MNL or
 % MDCEV of the DCE package, so the test skips itself without DCE on the path.
 if exist('MNL','file') ~= 2 || exist('MDCEV','file') ~= 2
     fprintf('DATACLEAN_OPTIONS_TESTS_SKIPPED (the DCE package is not on the path)\n');
@@ -18,6 +18,8 @@ I = struct('Y',Y(:),'Xa',Xa);
 E0 = struct('NP',NP,'NCT',NCT,'NAlt',NAlt,'Display',0,'SaveTxtOutput',0,'OutputDir',tempdir,'ProjectName','tools_test');
 E = E0; E.StepTolerance = 1e-9; E.FunctionTolerance = 1e-10; E.OptimalityTolerance = 1e-8;
 E.Draws = 3; E.NSdSim = 500; E.HessEstFix = 4; E.RealMin = 2;
+Eempty = E0; Eempty.NumGrad = []; Eempty.HessEstFix = []; Eempty.ApproxHess = []; Eempty.RealMin = []; Eempty.ConstVarActive = [];
+Evector = E0; Evector.NumGrad = [0 1]; Evector.HessEstFix = [1 2]; Evector.ApproxHess = [0 1]; Evector.RealMin = [0 1];
 for f = {@DataCleanDCE,@DataCleanDCE2}
     name = func2str(f{1});
     [~,~,R,Eo,O] = evalc('f{1}(I,E0)');
@@ -26,7 +28,14 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     [~,~,~,Eo,O] = evalc('f{1}(I,E)');
     assert(O.StepTolerance == 1e-9 && O.FunctionTolerance == 1e-10 && O.OptimalityTolerance == 1e-8,'%s: tolerances.',name);
     assert(Eo.Draws == 3 && Eo.NRep == 1000 && Eo.NSdSim == 500 && Eo.HessEstFix == 4 && Eo.RealMin == 2,'%s: options given by the user were replaced.',name);
+    [~,~,~,Eo,O] = evalc('f{1}(I,Eempty)'); % an empty value counts as not given, one that is not a scalar as not valid
+    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0 && isa(O,'optim.options.Fminunc'),'%s: empty option values.',name);
+    [~,~,~,Eo] = evalc('f{1}(I,Evector)');
+    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0,'%s: option values that are not scalars.',name);
 end
+K = I; K.MissingInd = zeros(n,1); K.MissingInd(1:NAlt) = 1; % one task marked as missing
+[~,K,~,Eo] = evalc('DataCleanDCE(K,E0)');
+assert(Eo.NObs == NP*NCT-1 && K.TIMES(1) == NCT-1 && all(isnan(K.Y(1:NAlt))),'DataCleanDCE: a task marked in INPUT.MissingInd.');
 fmtNow = format; assert(~strcmp(fmtNow.NumericFormat,'bank'),'DataCleanDCE2 left the numeric display format at bank.'); % the models of DCE set shortG
 
 % MDCEV data: 30 respondents x 3 tasks x 3 goods, the third one always consumed
@@ -45,6 +54,9 @@ for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     assert(Eo.Draws == 3 && Eo.NSdSim == 500 && Eo.Profile == 2,'%s: options given by the user were replaced.',name);
     txt = evalc('try, f{1}(J,E0); failed = false; catch, failed = true; end');
     assert(failed && contains(txt,'INPUT.priceMat has incorrect length') && count(txt,'incorrect length') == 1,'%s: message for a field of wrong length.',name);
+    Eempty = E0; Eempty.NumGrad = []; Eempty.HessEstFix = []; Eempty.ApproxHess = []; Eempty.RealMin = []; Eempty.ConstVarActive = [];
+    [~,~,~,Eo] = evalc('f{1}(I,Eempty)');
+    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0,'%s: empty option values.',name);
 end
 
 fprintf('DATACLEAN_OPTIONS_TESTS_PASS\n');

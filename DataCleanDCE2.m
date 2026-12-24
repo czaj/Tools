@@ -209,26 +209,26 @@ EstimOpt = dceSimulationDefaults(EstimOpt);
 if ~isfield(EstimOpt,'Seed1') || isempty(EstimOpt.Seed1),EstimOpt.Seed1 = 179424673;end
 if ~isfield(EstimOpt,'Seed2') || isempty(EstimOpt.Seed2),EstimOpt.Seed2 = 7521436817;end
 
-if isfield(EstimOpt,'ConstVarActive') == 0
+if isfield(EstimOpt,'ConstVarActive') == 0 || isempty(EstimOpt.ConstVarActive)
     EstimOpt.ConstVarActive = 0;
 end
 if isfield(EstimOpt,'Display') == 0
     EstimOpt.Display = 1;
 end
 
-if isfield(EstimOpt,'NumGrad') == 0 || (EstimOpt.NumGrad ~= 0 && EstimOpt.NumGrad ~= 1)
+if isfield(EstimOpt,'NumGrad') == 0 || ~isscalar(EstimOpt.NumGrad) || (EstimOpt.NumGrad ~= 0 && EstimOpt.NumGrad ~= 1)
     EstimOpt.NumGrad = 0; % 1 for numerical gradient, 0 for analytical
 end
 
-if isfield(EstimOpt,'HessEstFix') == 0 || ~ismember(EstimOpt.HessEstFix,0:5)
+if isfield(EstimOpt,'HessEstFix') == 0 || ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,0:5)
     EstimOpt.HessEstFix = 0; % 0 = use optimization Hessian, 1 = BHHH, 2 = high-precision BHHH, 3 = numerical Hessian, 4 = analytical Hessian, 5 = central differences of the analytical gradient (MNL, MXL, HMNL, HMXL, MIMIC)
 end
 
-if isfield(EstimOpt,'ApproxHess') == 0 || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)
+if isfield(EstimOpt,'ApproxHess') == 0 || ~isscalar(EstimOpt.ApproxHess) || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)
     EstimOpt.ApproxHess = 1;
 end
 
-if isfield(EstimOpt,'RealMin') == 0 || ~ismember(EstimOpt.RealMin,0:3)
+if isfield(EstimOpt,'RealMin') == 0 || ~isscalar(EstimOpt.RealMin) || ~ismember(EstimOpt.RealMin,0:3)
     EstimOpt.RealMin = 0;
 end
 
