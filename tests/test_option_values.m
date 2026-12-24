@@ -2,7 +2,9 @@ function test_option_values
 % A value of NumGrad, HessEstFix, ApproxHess, RealMin or Draws that is not
 % allowed is replaced by the default as before, now with one warning each
 % (DCE:InvalidOptionValue) that names the option, the value given and the
-% value used. The DataClean part needs the DCE package on the path.
+% value used. Values of the wrong type (texts, vectors) are treated in the same
+% way, and an empty value counts as not given. The DataClean part needs the DCE
+% package on the path.
 state = warning; restore = onCleanup(@() warning(state)); %#ok<NASGU>
 warning('on','DCE:InvalidOptionValue');
 
@@ -25,6 +27,21 @@ warning('off','DCE:InvalidOptionValue');
 assert(isempty(evalc('dceWarnOptionValue(struct(''Draws'',9),''Draws'',6)')));
 warning('on','DCE:InvalidOptionValue');
 assert(isempty(evalc('dceWarnOptionValue(''text'',''Draws'',6)'))); % never an error
+
+% values of the wrong type and empty values
+E = struct('NP',5,'Draws',"sobol",'HessEstFix',"3",'NumGrad',[0 1],'RealMin',{{1}},'ApproxHess',[],'eps',[],'NoScalingW',[],'RobustStd',[],'StepTolerance',1e-9);
+[txt,Eo] = evalc('dceCleanOptions(E)');
+assert(isequal(Eo,struct('NP',5,'StepTolerance',1e-9)) && count(txt,'is not a valid value') == 4 && contains(txt,'EstimOpt.Draws = "sobol" is not a valid value - using 6.') && contains(txt,'EstimOpt.HessEstFix = "3" is not a valid value - using 0.'));
+E = struct('Display','off','Draws',[3 4]);
+[txt,Eo] = evalc('dceCleanOptions(E)');
+assert(isempty(fieldnames(Eo)) && contains(txt,'EstimOpt.Display = ''off'' is not a valid value - using 1.') && contains(txt,'EstimOpt.Draws = [3 4] is not a valid value - using 6.'));
+E = struct('Display',0,'Draws',9);
+[txt,Eo] = evalc('dceCleanOptions(E)');
+assert(isequal(Eo,struct('Display',0)) && isempty(txt)); % replaced all the same with Display = 0
+E = struct('Display',false,'Draws',3,'HessEstFix',5,'NumGrad',true,'ConstVarActive',1,'eps',1e-9,'NoScalingW',1);
+assert(isequal(dceCleanOptions(E),E));
+[txt,Eo] = evalc('dceCleanOptions(struct(''ConstVarActive'',2))');
+assert(isempty(fieldnames(Eo)) && contains(txt,'EstimOpt.ConstVarActive = 2 is not a valid value - using 0.'));
 
 if exist('MNL','file') ~= 2 || exist('MDCEV','file') ~= 2
     fprintf('OPTION_VALUES_TESTS_PASS (DataClean functions skipped, DCE is not on the path)\n');
@@ -66,6 +83,13 @@ for k = 1:size(cleaners,1)
     E = E0; E.NumGrad = [0 1]; E.HessEstFix = [];
     [txt,~,~,Eo] = evalc('f(I,E)');
     assert(count(txt,'EstimOpt.NumGrad = [0 1] is not a valid value - using 0.') == 1 && count(txt,'is not a valid value') == 1 && Eo.NumGrad == 0 && Eo.HessEstFix == 0,'%s: vector and empty values.',name);
+    E = E0; for n = {'Display','eps','FunctionTolerance','StepTolerance','OptimalityTolerance','NoScalingW','RobustStd'}, E.(n{1}) = []; end
+    Iw = I; Iw.W = 2*ones(numel(I.Y),1);
+    [txt,Jo,~,Eo,O] = evalc('f(Iw,E)');
+    assert(Eo.Display == 1 && Eo.RobustStd == 0 && O.StepTolerance == 1e-6 && O.FunctionTolerance == 1e-6 && all(Jo.W == 1) && ~contains(txt,'is not a valid value'),'%s: empty values of Display, the tolerances, NoScalingW and RobustStd.',name);
+    E = E0; E.Draws = "sobol"; E.Display = 'off'; % the defaults are those of the draws that are used
+    [txt,~,~,Eo] = evalc('f(I,E)');
+    assert(Eo.Draws == 6 && Eo.NRep == 1024 && Eo.HaltonSkip == 0 && Eo.Display == 1 && count(txt,'is not a valid value') == 2,'%s: texts instead of numbers.',name);
 end
 
 fprintf('OPTION_VALUES_TESTS_PASS (4 DataClean functions)\n');

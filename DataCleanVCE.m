@@ -13,6 +13,7 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanVCE(INPUT,EstimOpt)
 %   See also DataCleanDCE_MDCEV, DataCleanDCE, dceCheckData.
 
 dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+EstimOpt = dceCleanOptions(EstimOpt); % an empty value or one of the wrong type counts as not given
 INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanVCE',false); % stops when the data cannot have the format described above
 
 if nansum(INPUT.Y<0)

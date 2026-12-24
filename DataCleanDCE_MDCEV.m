@@ -45,6 +45,7 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE_MDCEV(INPUT,EstimOp
 %   See also DataCleanDCE, DataCleanVCE, dceCheckData, dceCheckOptions.
 
 dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+EstimOpt = dceCleanOptions(EstimOpt); % an empty value or one of the wrong type counts as not given
 INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE_MDCEV',false); % stops when the data cannot have the format described above
 
 EstimOpt = setupDceOutputDefaults(EstimOpt);
