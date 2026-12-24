@@ -13,7 +13,7 @@ elseif nargin == 1
         cprintf(rgb('DarkOrange'),'WARNING: using the first 2 columns of input only, assuming they are means and standard errors, respectively  \n');
         s = input1(:,2);
         m = input1(:,1);
-    elseif size(m,2) == 2
+    elseif size(input1,2) == 2
         s = input1(:,2);
         m = input1(:,1);
     else
