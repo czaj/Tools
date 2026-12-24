@@ -381,7 +381,7 @@ end
 
 function warnLine(msg)
 if exist('cprintf','file') == 2 && exist('rgb','file') == 2
-    cprintf(rgb('DarkOrange'),['WARNING: ' msg '\n'])
+    cprintf(rgb('DarkOrange'),'WARNING: %s\n',msg) % msg is text, not a format: names may hold % or \
 else
     fprintf(2,'WARNING: %s\n',msg);
 end
