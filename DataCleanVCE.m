@@ -196,22 +196,27 @@ if isfield(EstimOpt,'Display') == 0
 end
 
 if isfield(EstimOpt,'NumGrad') == 0 || ~isscalar(EstimOpt.NumGrad) || (EstimOpt.NumGrad ~= 0 && EstimOpt.NumGrad ~= 1)
+    dceWarnOptionValue(EstimOpt,'NumGrad',0); % only when a value was given
     EstimOpt.NumGrad = 0; % 1 for numerical gradient, 0 for analytical
 end
 
 if ~isfield(EstimOpt,'HessEstFix') || ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,[0 1 2 3 5])
+    dceWarnOptionValue(EstimOpt,'HessEstFix',0); % only when a value was given
     EstimOpt.HessEstFix = 0; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian 3 - use numerical Hessian, 5 - central differences of the analytical gradient
 end
 
 if isfield(EstimOpt,'ApproxHess') == 0 || ~isscalar(EstimOpt.ApproxHess) || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)
+    dceWarnOptionValue(EstimOpt,'ApproxHess',1); % only when a value was given
     EstimOpt.ApproxHess = 1;
 end
 
 if isfield(EstimOpt,'RealMin') == 0 || ~isscalar(EstimOpt.RealMin) || (EstimOpt.RealMin ~= 0 && EstimOpt.RealMin ~= 1)
+    dceWarnOptionValue(EstimOpt,'RealMin',0); % only when a value was given
     EstimOpt.RealMin = 0;
 end
 
 if ~ismember(EstimOpt.Draws,1:7)
+    dceWarnOptionValue(EstimOpt,'Draws',6); % only when a value was given
     EstimOpt.Draws = 6; % 1 - pseudo-random, 2 - Latin Hypercube, 3 - Halton, 4 - Halton RR scrambled, 5 - Sobol, 6 - Sobol MAO scrambled, 7 - modified Latin hypercube (MLHS)
 end
 if isfield(EstimOpt,'NSdSim') == 0 || isempty(EstimOpt.NSdSim)
