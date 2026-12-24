@@ -10,15 +10,16 @@ function EstimOpt = setupDceOutputDefaults(EstimOpt)
 %                   Window or given to matlab -batch).
 %   OutputDir     - the folder for the output files: output next to SourceScript,
 %                   or output in the current folder if there is no script. The
-%                   folder is created. If that is not possible the output goes,
-%                   with a warning, to output in the current folder or to
-%                   DCE_output in the temporary folder.
+%                   folder is created. If it cannot be created or written to, the
+%                   output goes, with a warning, to output in the current folder
+%                   or to DCE_output in the temporary folder.
 %   OutputLogFile - full path of the text file to which the screen output is saved
 %                   (a diary): <script name>_<yyyyMMdd_HHmmss>.txt in OutputDir
-%                   ('DCE' if there is no script). A diary started by the user is
-%                   kept and used instead. EstimOpt.SaveTxtOutput = 0: no diary is
-%                   started. If the diary cannot be started a warning is issued
-%                   and the estimation goes on without it.
+%                   ('DCE' if there is no script; _2, _3, ... is added if another
+%                   MATLAB session has taken the name). A diary started by the
+%                   user is kept and used instead. EstimOpt.SaveTxtOutput = 0: no
+%                   diary is started. If the diary cannot be started a warning is
+%                   issued and the estimation goes on without it.
 % The diary stays on after the estimation, so later output of the session is
 % saved in the same file until the next call starts a new diary or diary off.
 
@@ -106,26 +107,44 @@ fprintf('DCE screen output is being saved to: %s\n',logFile);
 end
 
 function outputDir = usableOutputDir(outputDir)
-% Creates the output folder. An estimation does not stop because the folder
-% cannot be created: the output then goes, with a warning, to output in the
-% current folder or to DCE_output in the temporary folder.
-[ok,msg] = mkdir(outputDir); % with outputs: no error, and none if the folder exists
+% Creates the output folder and checks that a file can be written to it. An
+% estimation does not stop because the folder cannot be used: the output then
+% goes, with a warning, to output in the current folder or to DCE_output in the
+% temporary folder.
+[ok,msg] = canWriteTo(outputDir);
 if ok
     return
 end
 requested = char(string(outputDir));
 fallback = {fullfile(pwd,'output'),fullfile(tempdir,'DCE_output')};
 for i = 1:numel(fallback)
-    [ok,~] = mkdir(fallback{i});
-    if ok
+    if canWriteTo(fallback{i})
         warning('setupDceOutputDefaults:OutputDir', ...
-            'The output folder %s cannot be created (%s). The output goes to %s instead.',requested,strtrim(msg),fallback{i});
+            'The output folder %s cannot be used (%s). The output goes to %s instead.',requested,msg,fallback{i});
         outputDir = fallback{i};
         return
     end
 end
 warning('setupDceOutputDefaults:OutputDir', ...
-    'The output folder %s cannot be created (%s). The results will be returned but not saved in files.',requested,strtrim(msg));
+    'The output folder %s cannot be used (%s). The results will be returned but not saved in files.',requested,msg);
+end
+
+function [ok,msg] = canWriteTo(folder)
+% creates the folder if needed, then writes and deletes a small file in it
+[ok,msg] = mkdir(folder); % with outputs: no error, and none if the folder exists
+msg = strtrim(msg);
+if ~ok
+    return
+end
+probe = [tempname(char(string(folder))) '.tmp'];
+[fid,msg] = fopen(probe,'w');
+ok = fid >= 0;
+if ok
+    fclose(fid);
+    quiet = warning('off','MATLAB:DELETE:Permission'); % e.g. a synchronising program holds the file for a moment
+    delete(probe);
+    warning(quiet);
+end
 end
 
 function tf = reserveName(filePath)
