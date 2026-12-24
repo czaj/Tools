@@ -75,7 +75,7 @@ if sum(INPUT.MissingInd) == 0
         INPUT.MissingInd = repmat(INPUT.MissingInd,[EstimOpt.NAlt,1]);
         INPUT.MissingInd = INPUT.MissingInd(:);
         Y_tmp = reshape(INPUT.Y,EstimOpt.NAlt,EstimOpt.NCT,EstimOpt.NP);
-        INPUT.TIMES = squeeze(sum(nansum(Y_tmp)));
+        INPUT.TIMES = reshape(sum(nansum(Y_tmp,1),2),[EstimOpt.NP,1]);
     end
     EstimOpt.NCTMiss = EstimOpt.NCT * ones(EstimOpt.NP,1);
     EstimOpt.NAltMiss = EstimOpt.NAlt * ones(EstimOpt.NP,1);
@@ -94,7 +94,11 @@ if sum(MissingP) > 0 % respondents with 0 NCTs - remove from INPUT
         if isempty(tmp)
             continue
         elseif isequal(INPUT_fields{i},'TIMES') % || isequal(INPUT_fields{i},'W')
-            tmp(reshape(MissingP,[size(MissingP,3),1]),:) = [];
+            if isscalar(tmp)
+                continue
+            else
+                tmp(reshape(MissingP,[size(MissingP,3),1]),:) = [];
+            end
         else
             tmp(MissingPrep,:) = [];
         end
@@ -196,7 +200,7 @@ end
 EstimOpt.MissingAlt = MissingAlt;
 %     EstimOpt.MissingCT = squeeze(MissingCT);
 EstimOpt.MissingCT = reshape(MissingCT,[EstimOpt.NCT,EstimOpt.NP]);
-INPUT.TIMES = squeeze(sum(nansum(Y_tmp)));
+INPUT.TIMES = reshape(sum(nansum(Y_tmp,1),2),[EstimOpt.NP,1]);
 EstimOpt.NCTMiss = EstimOpt.NCT - sum(EstimOpt.MissingCT,1)';
 %     EstimOpt.NAltMiss = EstimOpt.NAlt - squeeze(sum(EstimOpt.MissingAlt(:,1,:),1));
 EstimOpt.NAltMissIndExp = sum(MissingAlt == 0,1);
