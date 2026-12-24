@@ -328,6 +328,7 @@ EstimOpt_0 = EstimOpt;
 EstimOpt_0.NLTVariables = [];
 EstimOpt_0.ConstVarActive = 0;
 EstimOpt_0.BActive = [];
+EstimOpt_0.ExpB = [];
 EstimOpt_0.NVarA = EstimOpt.NAlt - 1;
 EstimOpt_0.NVarS = 0;
 EstimOpt_0.OPTIM = 1;
