@@ -30,9 +30,10 @@ else
     s1m = VARB(1,1)^0.5;
     s1s = VARB(2,2)^0.5;
     s2 = VARB(3,3)^0.5;
-    c1 = VARB(1,2);
+    % m1s is abs(B(2)), so the covariances of B(2) take its sign
+    c1 = sign(B(2))*VARB(1,2);
     c2 =  VARB(1,3);
-    c3 =  VARB(2,3);
+    c3 = sign(B(2))*VARB(2,3);
     
 end
 
