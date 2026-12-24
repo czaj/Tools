@@ -1,6 +1,44 @@
 function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE_MDCEV(INPUT,EstimOpt)
+%DATACLEANDCE_MDCEV Checks data on quantities, sets the defaults of the options and estimates the constants-only MDCEV model.
+%
+%   [INPUT,Results,EstimOpt,OptimOpt] = DataCleanDCE_MDCEV(INPUT,EstimOpt)
+%   is the first step for MDCEV and MMDCEV of the DCE package (multiple
+%   discrete-continuous choices). Call it once and pass its outputs to the
+%   models.
+%
+%   THE DATA (fields of INPUT)
+%   One row for every alternative (good) of every choice task of every
+%   respondent, sorted by respondent, then by choice task, then by
+%   alternative: NAlt*NCT*NP rows in every field. The respondent and the
+%   choice task of a row are taken from its position.
+%
+%     Y           quantity of the alternative that was chosen in the choice
+%                 task, 0 if none (required, not negative)
+%     Xa          attributes of the alternatives (required)
+%     priceMat    price of the alternative (required)
+%     I           budget (income), a value in every row (required); the
+%                 expenditure on an alternative, Y.*priceMat, must not
+%                 exceed it
+%     Xm, W, MissingInd  as for DataCleanDCE (but see below)
+%     ID, CT, ALT identifiers of the respondent, the choice task and the
+%                 alternative of each row. Optional: if they are given, the
+%                 order of the rows is checked against them (dceCheckData).
+%
+%   The options (fields of EstimOpt: NAlt, NCT and NP are required) and
+%   their defaults are those of DataCleanDCE; in addition EstimOpt.Profile
+%   and EstimOpt.SpecProfile choose the utility profile of MDCEV (Profile:
+%   1 alpha profile, the default; 2 gamma profile), and HessEstFix = 4 is
+%   not available. MDCEV and MMDCEV do not support choice tasks without an
+%   answer.
+%
+%   Returned: INPUT as numbers of class double, Results.MDCEV0 (the model
+%   with constants only), EstimOpt with the defaults, OptimOpt (options of
+%   the optimizer). Needs MDCEV of the DCE package on the path.
+%
+%   See also DataCleanDCE, DataCleanVCE, dceCheckData, dceCheckOptions.
 
 dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE_MDCEV',false); % stops when the data cannot have the format described above
 
 EstimOpt = setupDceOutputDefaults(EstimOpt);
 

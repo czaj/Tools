@@ -1,6 +1,136 @@
 function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt)
+%DATACLEANDCE Checks choice data, sets the defaults of the options and estimates the constants-only model.
+%
+%   [INPUT,Results,EstimOpt,OptimOpt] = DataCleanDCE(INPUT,EstimOpt) is the
+%   first step for every choice model of the DCE package. Call it once and
+%   pass its four outputs to the models, for example
+%
+%       Results.MNL = MNL(INPUT,Results,EstimOpt,OptimOpt);
+%
+%   THE DATA (fields of INPUT)
+%   One row for every alternative of every choice task of every respondent
+%   ("long" format), sorted by respondent, then by choice task, then by
+%   alternative. Every respondent has EstimOpt.NCT choice tasks and every
+%   choice task EstimOpt.NAlt alternatives, so that every field has
+%   NAlt*NCT*NP rows: rows 1 to NAlt are the first choice task of the first
+%   respondent, the next NAlt rows are his or her second choice task, and
+%   the second respondent begins after NAlt*NCT rows. The respondent and the
+%   choice task of a row are taken from its position, from nothing else.
+%
+%     Y           1 in the row of the chosen alternative, 0 in the rows of
+%                 the other alternatives of the choice task (required)
+%     Xa          attributes of the alternatives, one column for each
+%                 parameter (required). Nothing is added: a constant of an
+%                 alternative is a column of Xa.
+%     Xm          covariates of the means of the parameters (interactions)
+%     Xs          covariates of scale
+%     Xt          covariates of the variance of scale (GMXL)
+%     Xc          covariates of class membership (latent class models)
+%     Xstr        variables of the structural equations (hybrid models)
+%     Xmea        indicators of the measurement equations (hybrid models)
+%     Xmea_exp    additional covariates of the measurement equations
+%     W           weights
+%     MissingInd  1 in the rows that are not used, 0 in the other rows
+%     ID, CT, ALT identifiers of the respondent, the choice task and the
+%                 alternative of each row. Optional and used for one purpose
+%                 only: if they are given, the order of the rows is checked
+%                 against them.
+%
+%   Xc, Xstr, Xmea, Xmea_exp, Xt and W describe the respondent: the models
+%   read them from the first row of each respondent.
+%
+%   Example, NAlt = 3, NCT = 2, NP = 2, one attribute (cost):
+%
+%       respondent  task  alternative   Y    Xa
+%           1         1        1        0    10
+%           1         1        2        1     5
+%           1         1        3        0     0
+%           1         2        1        1     5
+%           1         2        2        0    10
+%           1         2        3        0     0
+%           2         1        1        0    10
+%           2         1        2        0     5
+%           2         1        3        1     0
+%           2         2        1       NaN    5      the second respondent did
+%           2         2        2       NaN   10      not answer his or her
+%           2         2        3       NaN    0      second choice task
+%
+%   MISSING DATA
+%   A choice task without an answer keeps its NAlt rows, with NaN in Y or 1
+%   in MissingInd in all of them. An alternative that was not available in
+%   a choice task has NaN in Y or 1 in MissingInd in its row; within a
+%   choice task such alternatives are moved to the last rows. Respondents
+%   without any answered choice task are removed and EstimOpt.NP is reduced.
+%   If MissingInd is not used, a choice task with Y = 0 in all rows is
+%   treated as a task without an answer, with a warning.
+%
+%   CHECKS
+%   dceCheckData stops with an error (identifiers DCE:Data:...) when
+%   EstimOpt.NAlt*NCT*NP is not the number of rows, when Y has values other
+%   than 0, 1 and NaN, when a choice task has more than one chosen
+%   alternative, or when ID, CT or ALT do not agree with the order of the
+%   rows. dceCheckOptions warns about fields of EstimOpt and INPUT that no
+%   function reads (DCE:UnknownOption, usually a misspelt name). A value
+%   that is not allowed for Draws, HessEstFix, NumGrad, ApproxHess or
+%   RealMin is replaced by the default with the warning
+%   DCE:InvalidOptionValue.
+%
+%   OPTIONS (fields of EstimOpt), to be set before the call
+%     NAlt, NCT, NP   alternatives in a choice task, choice tasks of a
+%                     respondent, respondents (required)
+%     Draws           6    1 pseudo-random, 2 Latin hypercube, 3 Halton,
+%                          4 scrambled Halton, 5 Sobol, 6 scrambled Sobol,
+%                          7 modified Latin hypercube
+%     NRep            1024 for Sobol draws, 1000 otherwise: draws for each
+%                          respondent
+%     HaltonSkip, HaltonLeap  0 for Sobol draws (1 otherwise), 0
+%     Seed1, Seed2    179424673, 7521436817
+%     NumGrad         0    analytical gradient (1: numerical)
+%     HessEstFix      0    how the Hessian for the standard errors is
+%                          obtained: 0 from the optimizer, 1 BHHH, 2 BHHH
+%                          with numerical scores of high precision,
+%                          3 numerical, 4 analytical, 5 central differences
+%                          of the analytical gradient
+%     RobustStd       0    no robust (sandwich) standard errors
+%     RealMin         0    1: probabilities are not allowed to fall below
+%                          realmin; 2 and 3: further safeguards in the
+%                          hybrid models
+%     NSdSim          10000  draws for simulated standard deviations
+%     Display         1    0: print no results
+%     ConstVarActive  0    1: there are constraints on the parameters
+%                          (fmincon is used)
+%     CheckSeparation 1    0: do not run checkDCESeparation
+%     NoScalingW      0    1: use the weights as given (otherwise they are
+%                          scaled to the mean 1)
+%     eps, FunctionTolerance, StepTolerance, OptimalityTolerance
+%                          tolerances of the optimizer (MATLAB's defaults
+%                          when not given)
+%     OutputDir, ProjectName, SaveTxtOutput  where the results are written,
+%                          see setupDceOutputDefaults
+%
+%   WHAT IS RETURNED
+%     INPUT     the data as numbers of class double; Y and Xa are NaN in
+%               rows that are not used, MissingInd is complete, TIMES is the
+%               number of answered choice tasks of each respondent, W has
+%               one weight for each respondent
+%     Results   Results.MNL0, the multinomial logit model with constants
+%               only (its log-likelihood is the "LL at constant(s) only" of
+%               all models), and Results.SeparationDiagnostics
+%     EstimOpt  the options with their defaults, NVarA (columns of Xa), NObs
+%               (answered choice tasks) and the description of the missing
+%               data that the models use (MissingAlt, MissingCT, NCTMiss,
+%               NAltMiss)
+%     OptimOpt  options of fminunc (quasi-newton, analytical gradient, at
+%               most 10000 iterations), or of fmincon with ConstVarActive = 1
+%
+%   Needs MNL of the DCE package on the path.
+%
+%   See also dceCheckData, dceCheckOptions, checkDCESeparation,
+%   dceSimulationDefaults, setupDceOutputDefaults, DataCleanDCE2,
+%   DataCleanDCE_MDCEV.
 
 dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE'); % stops when the data cannot have the format described above
 
 % global TolB
 % save tmp_DataCleanDCE
@@ -33,7 +163,7 @@ if sum(INPUT.MissingInd) == 0
     % If yes, then the corresponding CT must be ommited
     INPUT.TIMES = EstimOpt.NCT * ones(EstimOpt.NP,1);
     if sum(INPUT.TIMES) ~= nansum(INPUT.Y)
-        cprintf(rgb('DarkOrange'),'WARNING: Dataset not complete (missing Y?) - imputing non-empty EstimOpt.MissingInd.\n')
+        % choice tasks without a chosen alternative are treated as tasks without an answer; dceCheckData has warned about those with Y = 0 in all rows
         Y_tmp = reshape(INPUT.Y,[EstimOpt.NAlt,size(INPUT.Y,1)./EstimOpt.NAlt]);
 %         INPUT.MissingInd = sum(Y_tmp,1) ~= 1;
         INPUT.MissingInd = nansum(Y_tmp,1) ~= 1;

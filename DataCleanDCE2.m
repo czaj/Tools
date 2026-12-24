@@ -1,6 +1,25 @@
 function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE2(INPUT,EstimOpt)
+%DATACLEANDCE2 DataCleanDCE with descriptive statistics of the choices and the attributes.
+%
+%   [INPUT,Results,EstimOpt,OptimOpt] = DataCleanDCE2(INPUT,EstimOpt) does
+%   what DataCleanDCE does - "help DataCleanDCE" describes the format of the
+%   data (fields of INPUT), the treatment of missing data, the checks and
+%   the options - and in addition prints the number of respondents by the
+%   number of choice tasks and alternatives they faced, how often each
+%   alternative was chosen, and statistics of the attributes
+%   (Results.GeneralStatistics), and draws a histogram of the choice
+%   frequencies. It does not run checkDCESeparation.
+%
+%   The data in short: one row for every alternative of every choice task of
+%   every respondent, sorted by respondent, choice task and alternative
+%   (NAlt*NCT*NP rows); INPUT.Y is 1 in the row of the chosen alternative
+%   and 0 in the other rows of the choice task; INPUT.Xa holds the
+%   attributes.
+%
+%   See also DataCleanDCE, dceCheckData.
 
 dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE2'); % stops when the data cannot have the format described above
 
 % global TolB
 % save tmp_DataCleanDCE
@@ -48,7 +67,7 @@ if sum(INPUT.MissingInd) == 0
     % If yes, then the corresponding CT must be ommited
     INPUT.TIMES = EstimOpt.NCT * ones(EstimOpt.NP,1);
     if sum(INPUT.TIMES) ~= nansum(INPUT.Y)
-        cprintf(rgb('DarkOrange'),'WARNING: Dataset not complete (missing Y?) - imputing non-empty EstimOpt.MissingInd.\n')
+        % choice tasks without a chosen alternative are treated as tasks without an answer; dceCheckData has warned about those with Y = 0 in all rows
         Y_tmp = reshape(INPUT.Y,[EstimOpt.NAlt,size(INPUT.Y,1)./EstimOpt.NAlt]);
 %         INPUT.MissingInd = sum(Y_tmp,1) ~= 1;
         INPUT.MissingInd = nansum(Y_tmp,1) ~= 1;

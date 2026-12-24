@@ -1,6 +1,19 @@
 function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanVCE(INPUT,EstimOpt)
+%DATACLEANVCE Variant of DataCleanDCE_MDCEV for the VCE estimators.
+%
+%   [INPUT,Results,EstimOpt,OptimOpt] = DataCleanVCE(INPUT,EstimOpt) does
+%   what DataCleanDCE_MDCEV does - "help DataCleanDCE_MDCEV" describes the
+%   data (one row for every alternative of every choice task of every
+%   respondent; INPUT.Y quantities, INPUT.Xa attributes, INPUT.priceMat
+%   prices, INPUT.I budgets) and the options - with two differences: the
+%   weights INPUT.W are returned with one element for every choice task,
+%   and the defaults for the output files (setupDceOutputDefaults) are not
+%   set.
+%
+%   See also DataCleanDCE_MDCEV, DataCleanDCE, dceCheckData.
 
 dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanVCE',false); % stops when the data cannot have the format described above
 
 if nansum(INPUT.Y<0)
     cprintf(rgb('DarkOrange'),'WARNING: There are negatives values in INPUT.Y. At the moment DataCleanDCE_MDCEV is not customized for such event. Try to check and adjust data manually.\n')

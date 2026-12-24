@@ -40,6 +40,7 @@ The list covers the code written for this library. `help <function>` shows the h
 | `DataCleanDCE_MDCEV` | The same preparation for MDCEV and MMDCEV (needs `INPUT.priceMat` and `INPUT.I`); estimates the constants-only MDCEV (`Results.MDCEV0`). Needs `MDCEV` of the DCE package. |
 | `DataCleanVCE` | As `DataCleanDCE_MDCEV`, with the weights repeated for every choice task and without the output-file defaults of `setupDceOutputDefaults`. |
 | `checkDCESeparation` | Fast checks before estimation for obvious separation or non-identification, including linear-programming tests of complete and quasi-complete separation. Switched off with `EstimOpt.CheckSeparation = 0` (the linear programs alone with `EstimOpt.CheckLinearSeparation = 0`). Result in `Results.SeparationDiagnostics`. |
+| `dceCheckData` | Called by the DataClean functions before anything else: stops with an error (`DCE:Data:...`) when the data cannot have the format described below, and warns about three things that are allowed but usually a mistake. |
 | `dceCheckOptions` | Called by the DataClean functions: one warning (`DCE:UnknownOption`) that lists the fields of `EstimOpt` and `INPUT` which no function reads, each with the most similar known name. It changes nothing and never stops an estimation; it also returns the names. |
 | `dceOptionNames` | The field names of `EstimOpt`, `INPUT` and `OptimOpt` that the Tools, DCE and CDM code reads or sets (generated from the sources by `tests/updateOptionNames.m`). |
 | `dceWarnOptionValue` | The warning (`DCE:InvalidOptionValue`) of the DataClean functions when they replace a value that is not allowed by the default. |
@@ -93,6 +94,32 @@ The list covers the code written for this library. `help <function>` shows the h
 ### Small utilities
 
 `ReplicateRows`, `reprc` (repeat rows or columns), `matInt` (products of the columns of two matrices), `vlookup` (match rows by an identifier), `VarNorm`, `norm_var` (standardize variables), `DummyVar` (dummy coding), `ByteSize` (memory used by a variable), `playFile` (plays a sound stored in a `.mat` file).
+
+## Format of the data
+
+`help DataCleanDCE` has the full description; in short:
+
+- One row for every alternative of every choice task of every respondent, sorted by respondent, then by choice task, then by alternative. Every field of `INPUT` has `EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP` rows. The models take the respondent and the choice task of a row from its position and from nothing else.
+- `INPUT.Y` is 1 in the row of the chosen alternative and 0 in the other rows of the choice task; `INPUT.Xa` holds the attributes, one column for each parameter (no constant is added). `INPUT.Xm`, `Xs`, `Xt`, `Xc`, `Xstr`, `Xmea`, `Xmea_exp` and `W` are optional.
+- A choice task without an answer keeps its rows, with `NaN` in `INPUT.Y` or 1 in `INPUT.MissingInd` in all of them; an alternative that was not available has `NaN` in `INPUT.Y` or 1 in `INPUT.MissingInd` in its row.
+- `INPUT.ID`, `INPUT.CT` and `INPUT.ALT` (identifiers of the respondent, the choice task and the alternative of each row; numbers, strings or categories) are optional. If they are given, the order of the rows is checked against them. Without them a data set sorted by choice task first cannot be told from a correct one.
+
+`dceCheckData` runs these checks at the start of every DataClean function:
+
+| Identifier | Raised when |
+|---|---|
+| `DCE:Data:Dimensions` (error) | `EstimOpt.NAlt`, `NCT` or `NP` is missing or not a positive whole number |
+| `DCE:Data:MissingField`, `DCE:Data:RowCount` (errors) | `INPUT.Y` or `INPUT.Xa` is missing; the number of rows is not `NAlt*NCT*NP` |
+| `DCE:Data:MissingInd` (error) | `INPUT.MissingInd` has values other than 0 and 1 |
+| `DCE:Data:YCoding` (error) | `INPUT.Y` has values other than 0, 1 and `NaN`, for example the number of the chosen alternative |
+| `DCE:Data:MultipleChoices` (error) | a choice task has more than one chosen alternative: the usual sign of a wrong order of the rows or a wrong `NAlt` or `NCT` |
+| `DCE:Data:NoObservations` (error) | no choice task has a chosen alternative |
+| `DCE:Data:TasksWithoutChoice` | a choice task has no chosen alternative and is not marked as missing: an error when `INPUT.MissingInd` is used, otherwise a warning (the task is treated as not answered, as before) |
+| `DCE:Data:RespondentOrder`, `DCE:Data:TaskOrder`, `DCE:Data:AlternativeOrder` (errors) | `INPUT.ID`, `INPUT.CT` or `INPUT.ALT` is given and does not agree with the order of the rows |
+| `DCE:Data:VariesWithinRespondent` (warning) | `INPUT.Xc`, `Xstr`, `Xmea`, `Xmea_exp`, `Xt` or `W`, which the models read from the first row of each respondent, differ between the rows of a respondent |
+| `DCE:Data:XaNotFinite` (warning) | `INPUT.Xa` has `NaN` or `Inf` in a row that is used |
+
+For `DataCleanDCE_MDCEV` and `DataCleanVCE`, whose `INPUT.Y` holds quantities, the checks of `INPUT.Y` and the two last warnings do not apply.
 
 ## Defaults set by `DataCleanDCE`
 
