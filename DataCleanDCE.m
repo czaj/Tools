@@ -112,6 +112,7 @@ if sum(sum(sum(MissingAlt))) > 0 % respondents with missing ALT - replace Xa and
     INPUT.MissingInd(MissingAlt(:)) = 1; % the models and the constants-only MNL below read INPUT.MissingInd, also for an alternative marked by NaN in Y only
 end
 
+alt_id = repmat((1:EstimOpt.NAlt)',[EstimOpt.NCT*EstimOpt.NP,1]); % the alternative in each row, for the constants-only model below
 alt_sort = false;
 for i = 1:EstimOpt.NAlt-1
     if squeeze(sum(sum(MissingAlt(EstimOpt.NAlt-i,:,:) == 1 & MissingAlt(EstimOpt.NAlt-i+1,:,:) == 0,2),3)) > 0        
@@ -141,6 +142,11 @@ if alt_sort
             INPUT.(fields{i}) = reshape(tmp(:,:,1:end-1),[size_tmp(1),size_tmp(2)-1]);
         end
     end
+    tmp = permute(reshape([alt_id,idx_missing_alt],[EstimOpt.NAlt,EstimOpt.NCT*EstimOpt.NP,2]),[1,3,2]);
+    for j = 1:size(tmp,3)
+        tmp(:,:,j) =  sortrows(tmp(:,:,j),2);
+    end
+    alt_id = reshape(permute(tmp(:,1,:),[1,3,2]),[EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP,1]); % in the order of the sorted data
     
     % recreate indexes:
 %     MissingAlt = reshape(INPUT.MissingInd,EstimOpt.NAlt,EstimOpt.NCT,EstimOpt.NP);
@@ -329,7 +335,7 @@ end
 INPUT_0.Y = INPUT.Y;
 INPUT_0.Xa = eye(EstimOpt.NAlt);
 INPUT_0.Xa = INPUT_0.Xa(:,1:end-1);
-INPUT_0.Xa = INPUT_0.Xa((1:size(INPUT_0.Xa,1))' * ones(1,EstimOpt.NP*EstimOpt.NCT), (1:size(INPUT_0.Xa,2))');
+INPUT_0.Xa = INPUT_0.Xa(alt_id,:); % one constant per alternative, also where the alternatives of a task were sorted
 INPUT_0.Xs = double.empty(size(INPUT_0.Y,1),0);
 INPUT_0.MissingInd = INPUT.MissingInd;
 INPUT_0.W = INPUT.W; %ones(EstimOpt.NP,1);

@@ -25,6 +25,7 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     [~,~,R,Eo,O] = evalc('f{1}(I,E0)');
     assert(isfinite(R.MNL0.LL) && Eo.Draws == 6 && Eo.NRep == 1024 && Eo.NSdSim == 1e4 && Eo.HessEstFix == 0 && Eo.RobustStd == 0 && Eo.NumGrad == 0,'%s: defaults.',name);
     assert(strcmp(O.Algorithm,'quasi-newton') && O.SpecifyObjectiveGradient,'%s: default optimizer options.',name);
+    assert(abs(R.MNL0.LL-sum(sum(Y,2).*log(sum(Y,2)/(NP*NCT)))) < 1e-5,'%s: MNL0.LL is not the log-likelihood of the observed shares.',name);
     [~,~,~,Eo,O] = evalc('f{1}(I,E)');
     assert(O.StepTolerance == 1e-9 && O.FunctionTolerance == 1e-10 && O.OptimalityTolerance == 1e-8,'%s: tolerances.',name);
     assert(Eo.Draws == 3 && Eo.NRep == 1000 && Eo.NSdSim == 500 && Eo.HessEstFix == 4 && Eo.RealMin == 2,'%s: options given by the user were replaced.',name);
@@ -41,6 +42,9 @@ assert(Eo.NObs == NP*NCT-1 && K.TIMES(1) == NCT-1 && all(isnan(K.Y(1:NAlt))),'Da
 flag = false(NAlt,NP*NCT); for t = [2 7 20], flag(find(Y(:,t) == 0,1),t) = true; end
 Kn = I; Kn.Y(flag(:)) = NaN;
 Kr = Kn; Kr.Xa(flag(:),:) = NaN; Kr.MissingInd = double(flag(:));
+Yn = Y; Yn(flag) = NaN; % the constants-only model has one constant per alternative, also in the tasks that are sorted
+negLL = @(c) -sum(arrayfun(@(t) [c;0]'*(Yn(:,t) == 1)-log(sum(exp([c;0]).*~isnan(Yn(:,t)))),1:NP*NCT));
+c = fminsearch(negLL,[0;0],optimset('TolX',1e-10,'TolFun',1e-12,'MaxFunEvals',1e5,'MaxIter',1e5));
 for f = {@DataCleanDCE,@DataCleanDCE2}
     name = func2str(f{1});
     [~,Jn,Rn,En] = evalc('f{1}(Kn,E0)');
@@ -49,6 +53,7 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     assert(isequal(Jn.MissingInd == 1,isnan(Jn.Y)) && isequal(all(isnan(Jn.Xa),2),isnan(Jn.Y)) && sum(isnan(Jn.Y)) == 3,'%s: INPUT.MissingInd for unavailable alternatives.',name);
     assert(isequaln(Jn.Y,Jr.Y) && isequaln(Jn.Xa,Jr.Xa) && isequal(Jn.MissingInd,Jr.MissingInd) && isequal(Rn.MNL0.LL,Rr.MNL0.LL) && isfinite(Rn.MNL0.LL),'%s: NaN in Y and INPUT.MissingInd give different results.',name);
     assert(En.NObs == NP*NCT && isequal(En.MissingAlt,isnan(Y3)) && ~any(isnan(Y3(1:NAlt-1,:,:)),'all'),'%s: unavailable alternatives are not the last ones.',name);
+    assert(abs(Rn.MNL0.LL+negLL(c)) < 1e-4,'%s: MNL0.LL %.6f, constants-only maximum with one constant per alternative %.6f.',name,Rn.MNL0.LL,-negLL(c));
 end
 fmtNow = format; assert(~strcmp(fmtNow.NumericFormat,'bank'),'DataCleanDCE2 left the numeric display format at bank.'); % the models of DCE set shortG
 
