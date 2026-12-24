@@ -1,0 +1,56 @@
+function test_dataclean_options
+% DataCleanDCE, DataCleanDCE2, DataCleanDCE_MDCEV and DataCleanVCE keep the
+% options given by the user. They estimate a constants-only model with MNL or
+% MDCEV of the DCE package, so the test skips itself without DCE on the path.
+if exist('MNL','file') ~= 2 || exist('MDCEV','file') ~= 2
+    fprintf('DATACLEAN_OPTIONS_TESTS_SKIPPED (the DCE package is not on the path)\n');
+    return
+end
+fmt = format; figs = findall(0,'Type','figure');
+restore = onCleanup(@() cleanup(fmt,figs)); %#ok<NASGU>
+
+% choice data: 40 respondents x 3 tasks x 3 alternatives
+rng(11); NP = 40; NCT = 3; NAlt = 3; n = NP*NCT*NAlt;
+Xa = [randn(n,1),randi(4,n,1)];
+U = reshape(Xa*[0.8;-0.5],NAlt,[])-log(-log(rand(NAlt,NP*NCT)));
+[~,ch] = max(U,[],1); Y = zeros(NAlt,NP*NCT); Y(sub2ind(size(Y),ch,1:NP*NCT)) = 1;
+I = struct('Y',Y(:),'Xa',Xa);
+E0 = struct('NP',NP,'NCT',NCT,'NAlt',NAlt,'Display',0,'SaveTxtOutput',0,'OutputDir',tempdir,'ProjectName','tools_test');
+E = E0; E.StepTolerance = 1e-9; E.FunctionTolerance = 1e-10; E.OptimalityTolerance = 1e-8;
+E.Draws = 3; E.NSdSim = 500; E.HessEstFix = 4; E.RealMin = 2;
+for f = {@DataCleanDCE,@DataCleanDCE2}
+    name = func2str(f{1});
+    [~,~,R,Eo,O] = evalc('f{1}(I,E0)');
+    assert(isfinite(R.MNL0.LL) && Eo.Draws == 6 && Eo.NRep == 1024 && Eo.NSdSim == 1e4 && Eo.HessEstFix == 0 && Eo.RobustStd == 0 && Eo.NumGrad == 0,'%s: defaults.',name);
+    assert(strcmp(O.Algorithm,'quasi-newton') && O.SpecifyObjectiveGradient,'%s: default optimizer options.',name);
+    [~,~,~,Eo,O] = evalc('f{1}(I,E)');
+    assert(O.StepTolerance == 1e-9 && O.FunctionTolerance == 1e-10 && O.OptimalityTolerance == 1e-8,'%s: tolerances.',name);
+    assert(Eo.Draws == 3 && Eo.NRep == 1000 && Eo.NSdSim == 500 && Eo.HessEstFix == 4 && Eo.RealMin == 2,'%s: options given by the user were replaced.',name);
+end
+fmtNow = format; assert(~strcmp(fmtNow.NumericFormat,'bank'),'DataCleanDCE2 left the numeric display format at bank.'); % the models of DCE set shortG
+
+% MDCEV data: 30 respondents x 3 tasks x 3 goods, the third one always consumed
+N = 90; Q = repmat([.7 0 .5;0 .8 .6;1 1.2 1],1,N/3); P = [ones(1,N);1.2+.1*sin(1:N);2*ones(1,N)];
+X = reshape(.2*sin(1:3*N*3),3*N,3); X(3:3:end,1) = 1;
+I = struct('Y',Q(:),'priceMat',P(:),'I',2000*ones(3*N,1),'Xa',X);
+E0 = struct('NP',30,'NCT',3,'NAlt',3,'Display',0,'SaveTxtOutput',0,'OutputDir',tempdir,'ProjectName','tools_test');
+E = E0; E.StepTolerance = 1e-9; E.Draws = 3; E.NSdSim = 500; E.Profile = 2;
+J = I; J.priceMat = J.priceMat(1:end-1);
+for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
+    name = func2str(f{1});
+    [~,~,R,Eo] = evalc('f{1}(I,E0)');
+    assert(isfinite(R.MDCEV0.LL) && Eo.Draws == 6 && Eo.NSdSim == 1e4 && Eo.Profile == 1 && Eo.HessEstFix == 0,'%s: defaults.',name);
+    [~,~,R,Eo,O] = evalc('f{1}(I,E)');
+    assert(isfinite(R.MDCEV0.LL) && O.StepTolerance == 1e-9,'%s: StepTolerance.',name);
+    assert(Eo.Draws == 3 && Eo.NSdSim == 500 && Eo.Profile == 2,'%s: options given by the user were replaced.',name);
+    txt = evalc('try, f{1}(J,E0); failed = false; catch, failed = true; end');
+    assert(failed && contains(txt,'INPUT.priceMat has incorrect length') && count(txt,'incorrect length') == 1,'%s: message for a field of wrong length.',name);
+end
+
+fprintf('DATACLEAN_OPTIONS_TESTS_PASS\n');
+end
+
+function cleanup(fmt,figs)
+format(fmt);
+delete(setdiff(findall(0,'Type','figure'),figs));
+end
