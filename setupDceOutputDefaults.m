@@ -20,6 +20,10 @@ function EstimOpt = setupDceOutputDefaults(EstimOpt)
 %                   user is kept and used instead. EstimOpt.SaveTxtOutput = 0: no
 %                   diary is started. If the diary cannot be started a warning is
 %                   issued and the estimation goes on without it.
+%                   A file named by the user in OutputLogFile is replaced. A name
+%                   filled in here is marked in EstimOpt.OutputLogFileAuto: when
+%                   the options are used again after that diary was closed, the
+%                   earlier log is kept and a new one is started.
 % The diary stays on after the estimation, so later output of the session is
 % saved in the same file until the next call starts a new diary or diary off.
 
@@ -46,6 +50,16 @@ end
 EstimOpt.OutputDir = usableOutputDir(EstimOpt.OutputDir);
 
 currentDiary = currentDiaryFile();
+% A log name that an earlier call of this function filled in (the options are
+% used again) is not a name chosen by the user. Unless that log is the active
+% diary it is left as it is and this call starts or adopts a log as for new
+% options; a name chosen by the user is replaced, see below.
+if isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile) && ...
+        isfield(EstimOpt,'OutputLogFileAuto') && ~isempty(EstimOpt.OutputLogFileAuto) && ...
+        strcmpi(absolutePath(EstimOpt.OutputLogFile),absolutePath(EstimOpt.OutputLogFileAuto)) && ...
+        ~strcmpi(absolutePath(EstimOpt.OutputLogFile),absolutePath(currentDiary))
+    EstimOpt.OutputLogFile = '';
+end
 if ~isempty(currentDiary)
     if isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile)
         requestedDiary = absolutePath(char(string(EstimOpt.OutputLogFile)));
@@ -57,6 +71,7 @@ if ~isempty(currentDiary)
         diary off;
     else
         EstimOpt.OutputLogFile = absolutePath(currentDiary);
+        EstimOpt.OutputLogFileAuto = EstimOpt.OutputLogFile; % filled in here, not chosen in the options
         return
     end
 end
@@ -102,6 +117,9 @@ catch diaryError
     return
 end
 EstimOpt.OutputLogFile = logFile;
+if ~namedByUser
+    EstimOpt.OutputLogFileAuto = logFile; % filled in here, not chosen in the options
+end
 setappdata(0,'DCEAutoDiaryFile',logFile);
 fprintf('DCE screen output is being saved to: %s\n',logFile);
 end

@@ -172,7 +172,21 @@ assert(exist(fullfile(work,'zz_out_dir'),'dir') == 7 && strncmp(e5.OutputLogFile
 ud = fullfile(work,'user diary.txt'); diary(ud);
 evalc('e6 = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s6'')));');
 assert(strcmpi(get(0,'Diary'),'on') && strcmpi(get(0,'DiaryFile'),ud) && strcmpi(e6.OutputLogFile,ud));
+fprintf('USER DIARY LINE\n');
 diary off
+% ... also when the options that adopted it are used again after it was closed
+evalc('e6 = setupDceOutputDefaults(e6);'); diary off
+assert(contains(fileread(ud),'USER DIARY LINE') && ~strcmpi(e6.OutputLogFile,ud),'The diary of the user was replaced.');
+% options used again after their log was closed: that log is kept and a new one is started
+evalc('e8 = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s8'')));'); fprintf('FIRST RUN TEXT\n'); diary off
+evalc('e9 = setupDceOutputDefaults(e8);'); fprintf('SECOND RUN TEXT\n'); diary off
+assert(contains(fileread(e8.OutputLogFile),'FIRST RUN TEXT') && contains(fileread(e9.OutputLogFile),'SECOND RUN TEXT'),'The log of an earlier run was replaced.');
+% ... whereas a log named by the user is replaced
+named = fullfile(work,'s8','named.txt');
+evalc('eu = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s8''),''OutputLogFile'',named));'); fprintf('NAMED ONE\n'); diary off
+evalc('eu = setupDceOutputDefaults(eu);'); fprintf('NAMED TWO\n'); diary off
+txt = fileread(named);
+assert(strcmp(eu.OutputLogFile,named) && ~contains(txt,'NAMED ONE') && contains(txt,'NAMED TWO'),'A log named by the user must be replaced.');
 fprintf('test_output_links: setupDceOutputDefaults passed.\n');
 end
 
