@@ -236,7 +236,7 @@ elseif isfield(EstimOpt,'eps')
     OptimOpt.FunctionTolerance = EstimOpt.eps;
 end
 if isfield(EstimOpt,'StepTolerance')
-    OptimOpt.StepTolerance = EstimOpt.TolX; % step precision level
+    OptimOpt.StepTolerance = EstimOpt.StepTolerance; % step precision level
 elseif isfield(EstimOpt,'eps')
     OptimOpt.StepTolerance = EstimOpt.eps;
 end
