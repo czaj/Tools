@@ -1,13 +1,18 @@
 function test_dataclean_options
 % DataCleanDCE, DataCleanDCE2, DataCleanDCE_MDCEV and DataCleanVCE keep the
-% options given by the user and take an empty value as not given. They estimate a constants-only model with MNL or
-% MDCEV of the DCE package, so the test skips itself without DCE on the path.
+% options given by the user and take an empty value as not given. Also: the
+% constants-only model, unavailable alternatives, respondents without an
+% answer, one choice task per respondent, budgets. The functions estimate a
+% constants-only model with MNL or MDCEV of the DCE package, so the test skips
+% itself without DCE on the path.
 if exist('MNL','file') ~= 2 || exist('MDCEV','file') ~= 2
     fprintf('DATACLEAN_OPTIONS_TESTS_SKIPPED (the DCE package is not on the path)\n');
     return
 end
 fmt = format; figs = findall(0,'Type','figure');
-restore = onCleanup(@() cleanup(fmt,figs)); %#ok<NASGU>
+global B_backup %#ok<GVMIS>
+restore = onCleanup(@() cleanup(fmt,figs,B_backup)); %#ok<NASGU>
+B_backup = [];
 
 % choice data: 40 respondents x 3 tasks x 3 alternatives
 rng(11); NP = 40; NCT = 3; NAlt = 3; n = NP*NCT*NAlt;
@@ -33,7 +38,32 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0 && isa(O,'optim.options.Fminunc'),'%s: empty option values.',name);
     [~,~,~,Eo] = evalc('f{1}(I,Evector)');
     assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0,'%s: option values that are not scalars.',name);
+    % ExpB (exponentiated parameters) is meant for the model of the user, not for the constants-only model
+    for expB = {[0;1],[0;0;1]} % as many elements as constants, another number of them
+        Eexp = E0; Eexp.ExpB = expB{1};
+        [~,~,Re,Eo] = evalc('f{1}(I,Eexp)');
+        assert(isequal(Re.MNL0.LL,R.MNL0.LL) && isequal(Eo.ExpB,expB{1}),'%s: ExpB was applied to the constants-only model (LL %.4f instead of %.4f).',name,Re.MNL0.LL,R.MNL0.LL);
+    end
+    % the constants-only model does not start from what an earlier model left in the global B_backup, and leaves it there
+    B_backup = [900;0.01]; % as after a model in WTP-space with small units; it stopped the function
+    [~,~,Re] = evalc('f{1}(I,E0)');
+    assert(isequal(Re.MNL0.bhat,R.MNL0.bhat) && isequal(B_backup,[900;0.01]),'%s: the constants-only model depends on the global B_backup, or changes it.',name);
+    B_backup = [];
+    % one choice task per respondent, two respondents without an answer
+    E1 = E0; E1.NP = NP*NCT; E1.NCT = 1; J = I; J.Y([1:NAlt,2*NAlt+(1:NAlt)]) = NaN;
+    [~,Jo,~,Eo] = evalc('f{1}(I,E1)');
+    assert(isequal(Jo.TIMES,ones(NP*NCT,1)) && Eo.NObs == NP*NCT,'%s: INPUT.TIMES with one choice task per respondent.',name);
+    [~,Jo,~,Eo] = evalc('f{1}(J,E1)');
+    assert(Eo.NP == NP*NCT-2 && isequal(Jo.TIMES,ones(Eo.NP,1)) && isequal(Jo.Y,I.Y([NAlt+1:2*NAlt,3*NAlt+1:end])),'%s: respondents without an answer, one choice task per respondent.',name);
 end
+% DataCleanDCE2: names of the attributes that cannot be the names of table columns; the figure of the user is left alone
+mine = figure('Visible','off'); ax = axes('Parent',mine);
+for names = {{'Cost (EUR)';'Cost [EUR]'},{'Y';'cost'},{'only one name'}}
+    En = E0; En.NamesA = names{1};
+    [~,~,R] = evalc('DataCleanDCE2(I,En)');
+    assert(width(R.GeneralStatistics.tableStatistics_all) == 3 && abs(R.GeneralStatistics.tableStatistics_all{'mean',1}-mean(I.Xa(:,1))) < 1e-12,'DataCleanDCE2: names of the attributes %s.',strjoin(names{1}',', '));
+end
+assert(isvalid(ax),'DataCleanDCE2 replaced the content of the current figure.');
 K = I; K.MissingInd = zeros(n,1); K.MissingInd(1:NAlt) = 1; % one task marked as missing
 [~,K,~,Eo] = evalc('DataCleanDCE(K,E0)');
 assert(Eo.NObs == NP*NCT-1 && K.TIMES(1) == NCT-1 && all(isnan(K.Y(1:NAlt))),'DataCleanDCE: a task marked in INPUT.MissingInd.');
@@ -54,7 +84,17 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     assert(isequaln(Jn.Y,Jr.Y) && isequaln(Jn.Xa,Jr.Xa) && isequal(Jn.MissingInd,Jr.MissingInd) && isequal(Rn.MNL0.LL,Rr.MNL0.LL) && isfinite(Rn.MNL0.LL),'%s: NaN in Y and INPUT.MissingInd give different results.',name);
     assert(En.NObs == NP*NCT && isequal(En.MissingAlt,isnan(Y3)) && ~any(isnan(Y3(1:NAlt-1,:,:)),'all'),'%s: unavailable alternatives are not the last ones.',name);
     assert(abs(Rn.MNL0.LL+negLL(c)) < 1e-4,'%s: MNL0.LL %.6f, constants-only maximum with one constant per alternative %.6f.',name,Rn.MNL0.LL,-negLL(c));
+    % fields with one row for each respondent (the coordinates of GWMNL) are not sorted, and are cut when a respondent is removed
+    Kc = Kn; Kc.Crds = [(1:NP)',-(1:NP)']; Kc.Crds2 = 10*(1:NP)'; Kc.Y(4*NAlt*NCT+(1:NAlt*NCT)) = NaN; % the fifth respondent did not answer
+    [~,Jc,~,Ec] = evalc('f{1}(Kc,E0)'); left = [1:4,6:NP]';
+    assert(Ec.NP == NP-1 && isequal(Jc.Crds,[left,-left]) && isequal(Jc.Crds2,10*left) && numel(Jc.Y) == n-NAlt*NCT,'%s: INPUT.Crds and Crds2.',name);
 end
+% DataCleanDCE2 counts the choices by alternative, not by position, where the alternatives of a task were sorted (here the first one was not available)
+Kn = I; flag = false(NAlt,NP*NCT); flag(1,Y(1,:) == 0 & mod(1:NP*NCT,2) == 0) = true; Kn.Y(flag(:)) = NaN;
+[~,~,Rn] = evalc('DataCleanDCE2(Kn,E0)'); h = findall(gcf,'Type','histogram');
+C = reshape(ch,NCT,NP); always = arrayfun(@(a) sum(all(C == a,1)),1:NAlt); shares = arrayfun(@(a) mean(C == a,'all'),1:NAlt);
+assert(isequal(Rn.GeneralStatistics.num_choices,sum(Y,2)') && isequal(Rn.GeneralStatistics.always_choosing,always),'DataCleanDCE2: choices by alternative %s, true %s; always the same alternative %s, true %s.',mat2str(Rn.GeneralStatistics.num_choices),mat2str(sum(Y,2)'),mat2str(Rn.GeneralStatistics.always_choosing),mat2str(always));
+assert(numel(h) == NAlt && max(abs(sort(arrayfun(@(k) mean(k.Data),h(:)'))-sort(shares))) < 1e-12,'DataCleanDCE2: histogram of the choice frequencies.');
 fmtNow = format; assert(~strcmp(fmtNow.NumericFormat,'bank'),'DataCleanDCE2 left the numeric display format at bank.'); % the models of DCE set shortG
 
 % MDCEV data: 30 respondents x 3 tasks x 3 goods, the third one always consumed
@@ -63,7 +103,7 @@ X = reshape(.2*sin(1:3*N*3),3*N,3); X(3:3:end,1) = 1;
 I = struct('Y',Q(:),'priceMat',P(:),'I',2000*ones(3*N,1),'Xa',X);
 E0 = struct('NP',30,'NCT',3,'NAlt',3,'Display',0,'SaveTxtOutput',0,'OutputDir',tempdir,'ProjectName','tools_test');
 E = E0; E.StepTolerance = 1e-9; E.Draws = 3; E.NSdSim = 500; E.Profile = 2;
-J = I; J.priceMat = J.priceMat(1:end-1);
+J = I; J.Xu = ones(numel(J.Y)-1,1);
 for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     name = func2str(f{1});
     [~,~,R,Eo] = evalc('f{1}(I,E0)');
@@ -75,16 +115,33 @@ for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     [~,~,R,Eo] = evalc('f{1}(I,Eb)');
     assert(isfinite(R.MDCEV0.LL) && isequal(Eo.BActive,Eb.BActive),'%s: BActive given before the call.',name);
     txt = evalc('try, f{1}(J,E0); failed = false; catch, failed = true; end');
-    assert(failed && contains(txt,'INPUT.priceMat has incorrect length') && count(txt,'incorrect length') == 1,'%s: message for a field of wrong length.',name);
+    assert(failed && contains(txt,'INPUT.Xu has incorrect length') && count(txt,'incorrect length') == 1,'%s: message for a field of wrong length.',name);
     Eempty = E0; Eempty.NumGrad = []; Eempty.HessEstFix = []; Eempty.ApproxHess = []; Eempty.RealMin = []; Eempty.ConstVarActive = [];
     [~,~,~,Eo] = evalc('f{1}(I,Eempty)');
     assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0,'%s: empty option values.',name);
+    % the whole budget spent on one good: price*quantity may exceed the budget by rounding, which is not an expenditure above the budget
+    K = I; r = find(K.Y > 0,1); K.I(r) = K.Y(r)*K.priceMat(r)*(1-eps);
+    [~,~,R] = evalc('f{1}(K,E0)');
+    assert(isfinite(R.MDCEV0.LL),'%s: an expenditure equal to the budget up to rounding was refused.',name);
+    K.I(r) = K.Y(r)*K.priceMat(r)*0.999; failed = false;
+    try, evalc('f{1}(K,E0)'); catch ME, failed = contains(ME.message,'income (INPUT.I)'); end
+    assert(failed,'%s: an expenditure above the budget was accepted, or the message does not name INPUT.I.',name);
+    [~,~,R] = evalc('f{1}(I,E0)'); B_backup = R.MDCEV0.bhat+1; % not used as starting values
+    [~,~,Re] = evalc('f{1}(I,E0)');
+    assert(isequal(Re.MDCEV0.bhat,R.MDCEV0.bhat) && isequal(B_backup,R.MDCEV0.bhat+1),'%s: the constants-only model depends on the global B_backup, or changes it.',name);
+    B_backup = [];
+    % one choice task per respondent, one of them without quantities; empty fields count as not given
+    E1 = E0; E1.NP = N; E1.NCT = 1; K = I; K.Y(4:6) = 0; K.Xm = []; K.MissingInd = [];
+    [~,Ko,R,Eo] = evalc('f{1}(K,E1)');
+    assert(Eo.NP == N-1 && isequal(Ko.TIMES,ones(N-1,1)) && isequal(Ko.Y,I.Y([1:3,7:end])) && isfinite(R.MDCEV0.LL),'%s: respondent without quantities, one choice task per respondent.',name);
 end
 
 fprintf('DATACLEAN_OPTIONS_TESTS_PASS\n');
 end
 
-function cleanup(fmt,figs)
+function cleanup(fmt,figs,backup)
+global B_backup %#ok<GVMIS>
+B_backup = backup;
 format(fmt);
 delete(setdiff(findall(0,'Type','figure'),figs));
 end
