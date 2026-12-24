@@ -7,6 +7,22 @@ function [a1,a2,a3,a4] = RatioFiellerBounds(B,VARB,varargin)
 %   2 - all coefficients enter exponentially
 %   3 - non-cost is log-normally distributed (parameters of the underlying normal provided), cost (last coefficient in B) enters linearly
 %   4 - non-cost is log-normally distributed (parameters of the underlying normal provided), cost (last coefficient in B) enters exponentially
+%
+% Calling forms:
+%   [a1,a2,a3,a4] = RatioFiellerBounds(m1,m2,s1,s2,r)        case 0
+%   [a1,a2,a3,a4] = RatioFiellerBounds(m1,m2,s1,s2,r,case)   case 0, 1 or 2
+%       m1, m2 - the two coefficients (m2 is the cost), s1, s2 - their
+%       standard errors, r - their correlation
+%   [a1,a2,a3,a4] = RatioFiellerBounds(B,VARB)               case 3
+%   [a1,a2,a3,a4] = RatioFiellerBounds(B,VARB,case)          case 3 or 4
+%       B = [mean; SD of the underlying normal; cost coefficient], VARB -
+%       their 3x3 covariance matrix (as in RatioDeltaSE)
+%
+% Outputs: a2 <= a3 are the roots of the Fieller quadratic (NaN if it has no
+% real roots). a1 = a4 = NaN: the 95% confidence set is the interval [a2,a3].
+% a1 = -Inf, a4 = Inf: the set is unbounded (the cost term is not
+% significantly different from zero): (-Inf,a2] and [a3,Inf), or the whole
+% real line if a2 and a3 are NaN.
 
 
 if nargin > 3 % case 0-2

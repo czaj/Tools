@@ -1,4 +1,11 @@
 function result = pv(input1,varargin)
+% PV Two-sided p-values of z statistics.
+%
+%   p = pv(m,s)    m - estimates, s - their standard errors (same size)
+%   p = pv([m s])  one matrix: column 1 estimates, column 2 standard errors
+%                  (further columns are ignored, with a warning)
+%
+% p = 2*(1-normcdf(abs(m)./s)). A negative or complex standard error gives NaN.
 
 % save tmp1
 

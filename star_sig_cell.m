@@ -1,4 +1,8 @@
 function star_array = star_sig_cell(P)
+% STAR_SIG_CELL Significance stars for a matrix of p-values, as a cell array
+% of the same size with 3 characters per cell: '***' p < 0.01, '**' p < 0.05,
+% '*' p < 0.10, blank otherwise and for NaN. A p-value exactly at a threshold
+% gets the star of that threshold (the comparisons are <=).
 
 star_array = cell(size(P));
     

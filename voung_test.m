@@ -1,4 +1,15 @@
 function T = voung_test(LL1, LL2, p,q)
+% VOUNG_TEST Vuong (1989) test of two non-nested models (the file name keeps
+% its historical spelling).
+%
+%   T = voung_test(LL1,LL2)      LL1, LL2 - individual log-likelihood
+%   T = voung_test(LL1,LL2,p,q)  contributions under models 1 and 2 (vectors
+%                                of the same length); p, q - numbers of
+%                                parameters of the two models (default: equal)
+%
+% T = [statistic, two-sided p-value], also printed. The statistic is
+% (sum(LL1-LL2) - (p-q)/2*log(N)) / (sqrt(N)*std(LL1-LL2)), standard normal if
+% the models are equivalent; a positive value favours model 1.
 disp('Voung test for strictly non-nested models') 
 if nargin < 3
    disp('Assuming equal no. of parameters')

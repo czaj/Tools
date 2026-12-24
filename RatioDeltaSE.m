@@ -6,6 +6,12 @@ function f = RatioDeltaSE(B,VARB,varargin)
 %   2 - all coefficients enter exponentially
 %   3 - non-cost is log-normally distributed (parameters of the underlying normal provided), cost (last coefficient in B) enters linearly
 %   4 - non-cost is log-normally distributed (parameters of the underlying normal provided), cost (last coefficient in B) enters exponentially
+%
+% B is [non-cost coefficient; cost coefficient] in cases 0-2 and
+% [mean; SD of the underlying normal; cost coefficient] in cases 3-4; VARB is
+% the covariance matrix of these estimates (2x2 or 3x3). In cases 3-4 the
+% ratio is the mean of the log-normal coefficient, exp(mean + SD^2/2), over
+% the cost term. Without the third input case 0 is used.
 
 if nargin == 2
     specification_case = 0;

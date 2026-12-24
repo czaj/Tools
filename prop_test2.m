@@ -1,4 +1,23 @@
 function [h,p,chi2stat,df] = prop_test2(X1,X2,varargin)
+% PROP_TEST2 Chi-square test that two samples have the same distribution over
+% their categories (Pearson test of homogeneity of the 2 x k table).
+%
+%   [h,p,chi2stat,df] = prop_test2(X1,X2)
+%   [h,p,chi2stat,df] = prop_test2(X1,X2,correct)
+%
+%   X1, X2  - the two samples: vectors of category codes, one element per
+%             observation (NaN are skipped, with a warning)
+%   correct - true for Yates' continuity correction (default false)
+%
+%   h        - 1 if p < 0.05, otherwise 0
+%   p        - p-value
+%   chi2stat - sum of (observed-expected)^2/expected over the categories of
+%              both samples
+%   df       - number of categories found in X1 and X2, minus 1
+%
+% With two categories this is the two-sided test of equal proportions. The
+% commented text at the end of the file describes the older prop_test, which
+% took counts of successes and totals.
 
 % save tmp1
 
