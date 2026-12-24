@@ -636,12 +636,13 @@ mask_sel_rows = (INPUT.Y == 1);                                             % ro
 
 % ---- Variable names (safe & valid) ----
 K = size(INPUT.Xa,2);
-if ~isfield(EstimOpt,'NamesA') || isempty(EstimOpt.NamesA)
+if ~isfield(EstimOpt,'NamesA') || isempty(EstimOpt.NamesA) || numel(string(EstimOpt.NamesA)) ~= K
     varNames = arrayfun(@(i) sprintf('X%d',i), 1:K, 'UniformOutput', false);
 else
     tmpNames = EstimOpt.NamesA;
     if isstring(tmpNames), tmpNames = cellstr(tmpNames); end
     varNames = cellstr(matlab.lang.makeValidName(tmpNames));                % enforce valid table var names
+    varNames = matlab.lang.makeUniqueStrings(varNames,{'Y'});               % no two columns with one name; Y is added below
 end
 
 rowNames = {'mean','median','quantile 0.25','quantile 0.75','std','min','max','mode','NaN (%)'};
@@ -830,6 +831,7 @@ Y3_percent = valid_ct3_sum./NCT_per_person_repeated;                        % pe
 % straightlining_CT.("Respondent") = nb_of_respondent;
 
 % histogram
+figure % a new one: the current figure of the user is left alone
 tcl = tiledlayout(1,EstimOpt.NAlt);
 
 for i = 1:EstimOpt.NAlt
