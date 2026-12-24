@@ -8,6 +8,8 @@ if length(LL1) ~= length(LL2)
    error('Likelihoods vectors should have the same length')
 end
 
+LL1 = LL1(:); % row vectors gave one statistic per observation
+LL2 = LL2(:);
 N = length(LL1);
 
 LR = sum(LL1 - LL2,1) - 0.5*(p-q)*log(N);
