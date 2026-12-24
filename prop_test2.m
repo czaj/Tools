@@ -7,13 +7,16 @@ function [h,p,chi2stat,df] = prop_test2(X1,X2,varargin)
 %
 %   X1, X2  - the two samples: vectors of category codes, one element per
 %             observation (NaN are skipped, with a warning)
-%   correct - true for Yates' continuity correction (default false)
+%   correct - true for Yates' continuity correction (default false). It is
+%             applied with two categories only (the 2 x 2 table) and is never
+%             larger than |observed-expected|, as in prop.test of R
 %
 %   h        - 1 if p < 0.05, otherwise 0
 %   p        - p-value
 %   chi2stat - sum of (observed-expected)^2/expected over the categories of
 %              both samples
-%   df       - number of categories found in X1 and X2, minus 1
+%   df       - number of categories found in X1 and X2, minus 1; with one
+%              category only the test is not defined: chi2stat and p are NaN
 %
 % With two categories this is the two-sided test of equal proportions. The
 % commented text at the end of the file describes the older prop_test, which
@@ -75,13 +78,26 @@ expected = [n10 n20];
 % degrees of freedom
 df = size(u,1)-1;
 
-if correct == false
+if df < 1
+    % one category only (or no data): the test is not defined, and
+    % chi2cdf(0,0) = 1 would give p = 0
+    chi2stat = NaN;
+    p = NaN;
+elseif correct == false
     % Standard Chi-square test
     chi2stat = sum(sum((observed-expected).^2 ./ expected));
     p = 1 - chi2cdf(chi2stat,df);
 else
-    % Yates continuity correction
-    chi2stat = sum(sum((abs(observed - expected) - 0.5).^2 ./ expected));
+    % Yates continuity correction: defined for two categories (the 2 x 2
+    % table) only and never larger than the differences themselves, as in
+    % prop.test and chisq.test of R
+    if df == 1
+        yates = min(0.5,abs(observed - expected));
+    else
+        cprintf(rgb('DarkOrange'), 'WARNING: Yates'' continuity correction applies to two categories only - not applied \n')
+        yates = 0;
+    end
+    chi2stat = sum(sum((abs(observed - expected) - yates).^2 ./ expected));
     p = 1 - chi2cdf(chi2stat,df);
 end
 

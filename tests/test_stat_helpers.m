@@ -24,6 +24,11 @@ pp = (sum(Y1)+sum(Y2))/560; z = (mean(Y1)-mean(Y2))/sqrt(pp*(1-pp)*(1/300+1/260)
 [~,p,chi2,df] = prop_test2(Y1,Y2); assert(abs(chi2-z^2) < 1e-10 && abs(p-2*normcdf(-abs(z))) < 1e-12 && df == 1);
 O = [sum(Y1==0) sum(Y2==0);sum(Y1==1) sum(Y2==1)]; Ex = sum(O,2)*sum(O,1)/560;
 [~,~,chi2] = prop_test2(Y1,Y2,true); assert(abs(chi2-sum((abs(O(:)-Ex(:))-0.5).^2./Ex(:))) < 1e-10);
+% one category only: not defined, and not a rejection
+[h,p,chi2,df] = prop_test2(ones(10,1),ones(7,1)); assert(h == 0 && isnan(p) && isnan(chi2) && df == 0,'prop_test2: one category.');
+% Yates' correction: not beyond |O-E| (identical samples give 0), and with two categories only
+Z = [ones(50,1);zeros(50,1)]; [h,p,chi2] = prop_test2(Z,Z,true); assert(h == 0 && chi2 == 0 && p == 1,'prop_test2: correction larger than the difference.');
+[txt,~,p,chi2] = evalc('prop_test2(X1,X2,true)'); assert(abs(chi2-chi2ref) < 1e-10 && abs(p-pref) < 1e-12 && contains(txt,'two categories only'),'prop_test2: correction with three categories.');
 
 % rakeWeights: every margin matches its target, not only the last one
 rng(2); N = 500; v = cell(1,3);
