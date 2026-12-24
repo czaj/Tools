@@ -24,6 +24,8 @@ assert(ischar(a) && ischar(b) && strcmp(a,f) && strcmp(b,l));
 assert(isequal(printedLines(txt),{['Results saved to: ' f];['Screen output saved to: ' l]}) && strcmp(a,f) && strcmp(b,l));
 [txt,a,b] = evalc('printOutputLinks(f,l,0)');                             % show = 0: names only
 assert(isempty(txt) && strcmp(a,f) && strcmp(b,l));
+txt = evalc('printOutputLinks(f,l,1,''plain'')');                         % no outputs, no semicolon: no "ans = ..."
+assert(isequal(printedLines(txt),{['Results saved to: ' f];['Screen output saved to: ' l]}),'Wrong lines: %s',txt);
 % a relative name is completed with the current folder
 [txt,a] = evalc('printOutputLinks(fullfile(''sub'',''r.xlsx''),'''',1,''plain'')');
 assert(strcmp(a,fullfile(work,'sub','r.xlsx')) && isequal(printedLines(txt),{['Results saved to: ' a]}));

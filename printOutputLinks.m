@@ -18,7 +18,13 @@ function [outputFile,logFile] = printOutputLinks(outputFile,logFile,show,linkMod
 %
 % [outputFile,logFile] = printOutputLinks(...) returns both names as full paths
 % (char, '' if there is none): a relative name is completed with the current
-% folder.
+% folder. Called without outputs it only prints.
+%
+% Examples, as the last statement of an estimation function:
+%   printOutputLinks(xlsxName)                     % the log is the active diary
+%   [Results.OutputFile,Results.OutputLog] = printOutputLinks(xlsxName,'',EstimOpt.Display ~= 0);
+% A package that does not need Tools can call it only if it is there:
+%   if exist('printOutputLinks','file') == 2, printOutputLinks(xlsxName); end
 %
 % In the MATLAB desktop on Windows the paths are hyperlinks that open the files;
 % everywhere else (matlab -batch, -nodesktop, other systems) they are plain
@@ -65,6 +71,9 @@ try
         end
     end
 catch
+end
+if nargout == 0
+    clear outputFile logFile % a call without outputs and without a semicolon must not add "ans = ..." after the lines
 end
 end
 
