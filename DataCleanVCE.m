@@ -314,4 +314,4 @@ OptimOpt_0.Hessian = 'off';
 OptimOpt_0.Display = 'off';
 OptimOpt_0.FunValCheck= 'off';
 OptimOpt_0.Diagnostics = 'off';
-Results.MDCEV0 = MDCEV(INPUT_0,EstimOpt_0,OptimOpt_0);
+Results.MDCEV0 = dceWithoutBackup(@() MDCEV(INPUT_0,EstimOpt_0,OptimOpt_0)); % not started from an earlier model

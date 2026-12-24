@@ -486,7 +486,7 @@ OptimOpt_0.Hessian = 'off';
 OptimOpt_0.Display = 'off';
 OptimOpt_0.FunValCheck= 'off';
 OptimOpt_0.Diagnostics = 'off';
-Results.MNL0 = MNL(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+Results.MNL0 = dceWithoutBackup(@() MNL(INPUT_0,[],EstimOpt_0,OptimOpt_0)); % not started from an earlier model
 % Results.MNL0.LL = 1;
 
 % if exist('output','dir') == 0

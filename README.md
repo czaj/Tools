@@ -45,6 +45,7 @@ The list covers the code written for this library. `help <function>` shows the h
 | `dceOptionNames` | The field names of `EstimOpt`, `INPUT` and `OptimOpt` that the Tools, DCE and CDM code reads or sets (generated from the sources by `tests/updateOptionNames.m`). |
 | `dceWarnOptionValue` | The warning (`DCE:InvalidOptionValue`) of the DataClean functions when they replace a value that is not allowed by the default. |
 | `dceSimulationDefaults` | Defaults of the simulation settings (`Draws`, `NRep`, `HaltonSkip`, `HaltonLeap`, `HaltonShift`, `SobolLayout`, `Seed1`); values given by the user are kept. |
+| `dceWithoutBackup` | Calls a function while the global `B_backup` is empty; the DataClean functions estimate the constants-only model with it, so that it does not start from the estimates of a model estimated earlier in the session. |
 | `setupDceOutputDefaults` | Finds the calling script, sets `EstimOpt.OutputDir` (default: the folder `output` next to that script, or in the current folder if no script is found) and starts the text log of the screen output (`EstimOpt.SaveTxtOutput = 0` switches the log off). |
 | `ExtendData` | Pads a data matrix so that every respondent has the same number of rows. |
 
