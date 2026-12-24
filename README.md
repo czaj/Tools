@@ -180,6 +180,8 @@ Mikołaj Czajkowski, Mateusz Buczyński, Wiktor Budziński, Tools contributors. 
 
 - **RatioFiellerBounds: confidence sets for ratios of coefficients.** Fieller (1954). [Some Problems in Interval Estimation](https://doi.org/10.1111/j.2517-6161.1954.tb00159.x).
 
+- **RatioQuantile, RatioDraw: distribution of a ratio of two correlated normal variables.** Hinkley (1969). [On the ratio of two correlated normal random variables](https://doi.org/10.1093/biomet/56.3.635).
+
 - **Simulation diagnostics: assessing Monte Carlo error in discrete choice estimation.** Czajkowski & Budziński (2019). [Simulation error in maximum likelihood estimation of discrete choice models](https://doi.org/10.1016/j.jocm.2019.04.003).
 
 When using a bundled third-party routine, also retain the attribution supplied with that routine. For example, DERIVESTsuite includes John D’Errico’s numerical differentiation utilities.
