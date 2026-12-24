@@ -560,10 +560,6 @@ else
     saveDir = pwd;
 end
 
-if ~exist(saveDir,'dir')
-    mkdir(saveDir);
-end
-
 modelName = Head{1,1};
 
 if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)

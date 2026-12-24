@@ -435,9 +435,6 @@ if isfield(EstimOpt,'OutputDir') && ~isempty(EstimOpt.OutputDir)
 else
     saveDir = pwd;
 end
-if ~exist(saveDir,'dir')
-    mkdir(saveDir);
-end
 
 if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)
     fileBase = char(string(EstimOpt.OutputFilePrefix));

@@ -13,13 +13,21 @@ function fullSaveName = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,sa
 %                        falls back to 'native' if Excel fails.
 % The estimation results never depend on this file: if writing fails, a warning
 % is issued and an empty name is returned.
+%
+% fullSaveName is the full path of the file that was written: fileBase with the
+% extension .xlsx in the folder saveDir (the current folder if not given; a
+% relative saveDir is completed with the current folder; the folder is created
+% if needed). An existing file of that name is replaced. (1), (2), ... is added
+% to the name if EstimOpt.xlsOverwrite is 0 and the file exists, and, with a
+% warning, if the file cannot be replaced (e.g. it is open in Excel).
 
 if nargin < 5 || isempty(saveDir)
     saveDir = pwd;
 end
-if ~exist(saveDir,'dir')
-    mkdir(saveDir);
-end
+saveDir = absolutePath(saveDir);
+% With outputs mkdir does not stop with an error, whether the folder exists or
+% cannot be created; in the latter case writing fails with the warning below.
+[~,~] = mkdir(saveDir);
 
 fileBase = safeExcelFileBase(fileBase);
 fullSaveName = fullfile(saveDir,[fileBase '.xlsx']);
@@ -465,6 +473,19 @@ maxLen = 150;
 if length(fileBase) > maxLen
     fileBase = strtrim(fileBase(1:maxLen));
     fileBase = regexprep(fileBase,'[\. ]+$','');
+end
+end
+
+function filePath = absolutePath(filePath)
+% completes a relative name with the current folder (as in setupDceOutputDefaults)
+filePath = char(string(filePath));
+if ispc
+    isRelative = isempty(regexp(filePath,'^([A-Za-z]:|[\\/])','once'));
+else
+    isRelative = ~strncmp(filePath,'/',1);
+end
+if isRelative && ~isempty(filePath)
+    filePath = fullfile(pwd,filePath);
 end
 end
 

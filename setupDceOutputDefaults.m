@@ -21,9 +21,7 @@ if ~isfield(EstimOpt,'OutputDir') || isempty(EstimOpt.OutputDir)
         EstimOpt.OutputDir = fullfile(pwd,'output');
     end
 end
-if ~exist(EstimOpt.OutputDir,'dir')
-    mkdir(EstimOpt.OutputDir);
-end
+EstimOpt.OutputDir = usableOutputDir(EstimOpt.OutputDir);
 
 currentDiary = currentDiaryFile();
 if ~isempty(currentDiary)
@@ -36,7 +34,7 @@ if ~isempty(currentDiary)
     elseif isAutoDiary(currentDiary)
         diary off;
     else
-        EstimOpt.OutputLogFile = currentDiary;
+        EstimOpt.OutputLogFile = absolutePath(currentDiary);
         return
     end
 end
@@ -45,29 +43,67 @@ if isfield(EstimOpt,'SaveTxtOutput') && isequal(EstimOpt.SaveTxtOutput,0)
     return
 end
 
-if isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile)
-    logFile = char(string(EstimOpt.OutputLogFile));
+namedByUser = isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile);
+if namedByUser
+    logFile = absolutePath(EstimOpt.OutputLogFile);
 else
     if ~isempty(sourceScript) && exist(sourceScript,'file') == 2
         [~,scriptBase] = fileparts(sourceScript);
     else
         scriptBase = 'DCE';
     end
-    logFile = fullfile(EstimOpt.OutputDir,[safeFileName(scriptBase) '_' char(datetime('now','Format','yyyyMMdd_HHmmss')) '.txt']);
-    EstimOpt.OutputLogFile = logFile;
+    logBase = [safeFileName(scriptBase) '_' char(datetime('now','Format','yyyyMMdd_HHmmss'))];
+    logFile = absolutePath(fullfile(EstimOpt.OutputDir,[logBase '.txt']));
+    % A log of this name was started within the same second. The log of this
+    % session is continued; that of another MATLAB session is left alone.
+    k = 1;
+    while exist(logFile,'file') == 2 && ~isAutoDiary(logFile)
+        k = k + 1;
+        logFile = absolutePath(fullfile(EstimOpt.OutputDir,sprintf('%s_%d.txt',logBase,k)));
+    end
 end
 
-logDir = fileparts(logFile);
-if ~isempty(logDir) && exist(logDir,'dir') ~= 7
-    mkdir(logDir);
+try
+    logDir = fileparts(logFile);
+    if ~isempty(logDir)
+        [~,~] = mkdir(logDir);
+    end
+    if namedByUser && exist(logFile,'file') == 2
+        delete(logFile);
+    end
+    diary(logFile);
+    diary on;
+catch diaryError
+    % an estimation does not stop because its screen output cannot be saved
+    warning('setupDceOutputDefaults:Diary','The screen output is not being saved to %s: %s',logFile,diaryError.message);
+    return
 end
-if exist(logFile,'file') == 2
-    delete(logFile);
-end
-diary(logFile);
-diary on;
-setappdata(0,'DCEAutoDiaryFile',absolutePath(logFile));
+EstimOpt.OutputLogFile = logFile;
+setappdata(0,'DCEAutoDiaryFile',logFile);
 fprintf('DCE screen output is being saved to: %s\n',logFile);
+end
+
+function outputDir = usableOutputDir(outputDir)
+% Creates the output folder. An estimation does not stop because the folder
+% cannot be created: the output then goes, with a warning, to output in the
+% current folder or to DCE_output in the temporary folder.
+[ok,msg] = mkdir(outputDir); % with outputs: no error, and none if the folder exists
+if ok
+    return
+end
+requested = char(string(outputDir));
+fallback = {fullfile(pwd,'output'),fullfile(tempdir,'DCE_output')};
+for i = 1:numel(fallback)
+    [ok,~] = mkdir(fallback{i});
+    if ok
+        warning('setupDceOutputDefaults:OutputDir', ...
+            'The output folder %s cannot be created (%s). The output goes to %s instead.',requested,strtrim(msg),fallback{i});
+        outputDir = fallback{i};
+        return
+    end
+end
+warning('setupDceOutputDefaults:OutputDir', ...
+    'The output folder %s cannot be created (%s). The results will be returned but not saved in files.',requested,strtrim(msg));
 end
 
 function tf = isAutoDiary(filePath)
@@ -99,10 +135,15 @@ end
 end
 
 function filePath = absolutePath(filePath)
+% completes a relative name with the current folder
 filePath = char(string(filePath));
-[folder,name,ext] = fileparts(filePath);
-if isempty(folder)
-    filePath = fullfile(pwd,[name ext]);
+if ispc
+    isRelative = isempty(regexp(filePath,'^([A-Za-z]:|[\\/])','once'));
+else
+    isRelative = ~strncmp(filePath,'/',1);
+end
+if isRelative && ~isempty(filePath)
+    filePath = fullfile(pwd,filePath);
 end
 end
 
