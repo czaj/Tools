@@ -146,7 +146,7 @@ if sum(sum(sum(MissingAlt))) > 0 % respondents with missing ALT - replace Xa and
     INPUT.MissingInd(MissingAlt(:)) = 1; % the models and the constants-only MNL below read INPUT.MissingInd, also for an alternative marked by NaN in Y only
 end
 
-alt_id = repmat((1:EstimOpt.NAlt)',[EstimOpt.NCT*EstimOpt.NP,1]); % the alternative in each row, for the constants-only model below
+alt_id = repmat((1:EstimOpt.NAlt)',[EstimOpt.NCT*EstimOpt.NP,1]); % the alternative in each row, for the constants-only model and the statistics below
 alt_sort = false;
 for i = 1:EstimOpt.NAlt-1
     if squeeze(sum(sum(MissingAlt(EstimOpt.NAlt-i,:,:) == 1 & MissingAlt(EstimOpt.NAlt-i+1,:,:) == 0,2),3)) > 0        
@@ -594,7 +594,7 @@ end
 % ------------------------------------------------------------
 % Which alternative was chosen in each valid CT
 % ------------------------------------------------------------
-alt_aux = repmat((1:EstimOpt.NAlt)', EstimOpt.NP*EstimOpt.NCT, 1) .* INPUT.Y;  % chosen alt id, 0 if not chosen, NaN if unavailable
+alt_aux = alt_id .* INPUT.Y;                                                   % chosen alt id, 0 if not chosen, NaN if unavailable
 A   = reshape(alt_aux, EstimOpt.NAlt, EstimOpt.NCT, EstimOpt.NP);
 Ch  = squeeze(nansum(A,1));                                                    % [NCT x NP], chosen alt id per CT (0 if invalid CT)
 
@@ -822,7 +822,9 @@ Results.GeneralStatistics                  = GeneralStatistics;
 % ------------------------------------------------------------
 
 % for CT
-Y3 = reshape(INPUT.Y, EstimOpt.NAlt, EstimOpt.NCT, EstimOpt.NP);            % [NAlt x NCT x NP]                                                       % sum for each choice
+Y3 = INPUT.Y;
+Y3(alt_id + EstimOpt.NAlt*floor((0:numel(alt_id)-1)'/EstimOpt.NAlt)) = INPUT.Y; % by alternative, also where the alternatives of a task were sorted
+Y3 = reshape(Y3, EstimOpt.NAlt, EstimOpt.NCT, EstimOpt.NP);                 % [NAlt x NCT x NP]                                                       % sum for each choice
 valid_ct3_sum = (squeeze(nansum(Y3, 2)))';
 NCT_per_person_repeated = repmat(NCT_per_person, 1, EstimOpt.NAlt);
 Y3_percent = valid_ct3_sum./NCT_per_person_repeated;                        % percent for each choice
