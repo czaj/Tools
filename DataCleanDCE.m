@@ -92,7 +92,7 @@ if any(MissingCT(:)) > 0 % respondents with missing NCT - replace Xa and Y with 
     INPUT.Xa = reshape(Xa_tmp,[size(INPUT.Xa)]);
 end
 if sum(sum((nansum(Y_tmp,1) ~= 1) ~= MissingCT)) > 0
-    error ('Index for rows to skip (EstimOpt.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
+    error ('Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
 end
 % Check if there are missing alternatives (NaNs in the CT which don't
 % replace ones)
@@ -109,6 +109,7 @@ if sum(sum(sum(MissingAlt))) > 0 % respondents with missing ALT - replace Xa and
     cprintf ('text', ['The dataset contains ',num2str(sum(sum(MissingAltCT(1,:,:)))) ,' choice tasks with missing alternatives (out of the total of ', num2str(numel(MissingCT(1,:,:))-sum(sum(MissingCT))) ,' complete choice tasks).\n'])
     INPUT.Y = Y_tmp(:);
     INPUT.Xa = reshape(Xa_tmp,[size(INPUT.Xa)]);
+    INPUT.MissingInd(MissingAlt(:)) = 1; % the models and the constants-only MNL below read INPUT.MissingInd, also for an alternative marked by NaN in Y only
 end
 
 alt_sort = false;
@@ -143,7 +144,7 @@ if alt_sort
     
     % recreate indexes:
 %     MissingAlt = reshape(INPUT.MissingInd,EstimOpt.NAlt,EstimOpt.NCT,EstimOpt.NP);
-    MissingAlt = reshape(MissingAlt,EstimOpt.NAlt,EstimOpt.NCT,EstimOpt.NP);
+    MissingAlt = reshape(INPUT.MissingInd,EstimOpt.NAlt,EstimOpt.NCT,EstimOpt.NP) == 1; % as sorted above
     MissingCT = sum(MissingInd_tmp,1) == EstimOpt.NAlt;
     MissingAltCT = (sum(MissingAlt,1) > 0) & (sum(MissingAlt,1) < EstimOpt.NAlt);
     MissingAltCT = MissingAltCT(ones(EstimOpt.NAlt,1,1),:,:);
@@ -153,7 +154,7 @@ if alt_sort
 end
 
 if sum(sum((nansum(Y_tmp,1) ~= 1) ~= MissingCT))
-    error ('Index for rows to skip (EstimOpt.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
+    error ('Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
 end
 
 EstimOpt.MissingAlt = MissingAlt;

@@ -84,7 +84,7 @@ if any(MissingCT(:)) > 0 % respondents with missing NCT - replace Xa and Y with 
     INPUT.Xa = reshape(Xa_tmp,[size(INPUT.Xa)]);
 end
 if sum(sum((nansum(Y_tmp,1) < 0) ~= MissingCT)) > 0
-    error ('Index for rows to skip (EstimOpt.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
+    error ('Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
 end
 % Check if there are missing alternatives (NaNs in the CT which don't
 % replace ones)
@@ -141,7 +141,7 @@ if alt_sort
 end
 
 if sum(sum((nansum(Y_tmp,1) <0) ~= MissingCT))
-    error ('Index for rows to skip (EstimOpt.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
+    error ('Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
 end
 
 EstimOpt.MissingAlt = MissingAlt;

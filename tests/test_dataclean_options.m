@@ -36,6 +36,20 @@ end
 K = I; K.MissingInd = zeros(n,1); K.MissingInd(1:NAlt) = 1; % one task marked as missing
 [~,K,~,Eo] = evalc('DataCleanDCE(K,E0)');
 assert(Eo.NObs == NP*NCT-1 && K.TIMES(1) == NCT-1 && all(isnan(K.Y(1:NAlt))),'DataCleanDCE: a task marked in INPUT.MissingInd.');
+% alternatives that were not available, marked by NaN in Y only (in two of the tasks they are not the last
+% alternative): INPUT.MissingInd is completed and the result is the same as with the indicator given
+flag = false(NAlt,NP*NCT); for t = [2 7 20], flag(find(Y(:,t) == 0,1),t) = true; end
+Kn = I; Kn.Y(flag(:)) = NaN;
+Kr = Kn; Kr.Xa(flag(:),:) = NaN; Kr.MissingInd = double(flag(:));
+for f = {@DataCleanDCE,@DataCleanDCE2}
+    name = func2str(f{1});
+    [~,Jn,Rn,En] = evalc('f{1}(Kn,E0)');
+    [~,Jr,Rr] = evalc('f{1}(Kr,E0)');
+    Y3 = reshape(Jn.Y,NAlt,NCT,NP);
+    assert(isequal(Jn.MissingInd == 1,isnan(Jn.Y)) && isequal(all(isnan(Jn.Xa),2),isnan(Jn.Y)) && sum(isnan(Jn.Y)) == 3,'%s: INPUT.MissingInd for unavailable alternatives.',name);
+    assert(isequaln(Jn.Y,Jr.Y) && isequaln(Jn.Xa,Jr.Xa) && isequal(Jn.MissingInd,Jr.MissingInd) && isequal(Rn.MNL0.LL,Rr.MNL0.LL) && isfinite(Rn.MNL0.LL),'%s: NaN in Y and INPUT.MissingInd give different results.',name);
+    assert(En.NObs == NP*NCT && isequal(En.MissingAlt,isnan(Y3)) && ~any(isnan(Y3(1:NAlt-1,:,:)),'all'),'%s: unavailable alternatives are not the last ones.',name);
+end
 fmtNow = format; assert(~strcmp(fmtNow.NumericFormat,'bank'),'DataCleanDCE2 left the numeric display format at bank.'); % the models of DCE set shortG
 
 % MDCEV data: 30 respondents x 3 tasks x 3 goods, the third one always consumed
