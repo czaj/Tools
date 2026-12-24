@@ -318,7 +318,9 @@ INPUT_0.priceMat = INPUT.priceMat;
 EstimOpt_0 = EstimOpt;
 EstimOpt_0.NLTVariables = [];
 EstimOpt_0.ConstVarActive = 0;
-%EstimOpt_0.BActive = [];
+if isfield(EstimOpt_0,'BActive') % constraints of the full model do not apply to the constants-only model (MDCEV does not accept an empty BActive)
+    EstimOpt_0 = rmfield(EstimOpt_0,'BActive');
+end
 EstimOpt_0.NVarA = EstimOpt.NAlt - 1;
 EstimOpt_0.NVarS = 0;
 EstimOpt_0.OPTIM = 1;

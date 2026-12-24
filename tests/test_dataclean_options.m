@@ -71,6 +71,9 @@ for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     [~,~,R,Eo,O] = evalc('f{1}(I,E)');
     assert(isfinite(R.MDCEV0.LL) && O.StepTolerance == 1e-9,'%s: StepTolerance.',name);
     assert(Eo.Draws == 3 && Eo.NSdSim == 500 && Eo.Profile == 2,'%s: options given by the user were replaced.',name);
+    Eb = E0; Eb.BActive = [1 1 1 1 1 1 0]; % constraints of the full model (3 attributes, 3 profile parameters, scale)
+    [~,~,R,Eo] = evalc('f{1}(I,Eb)');
+    assert(isfinite(R.MDCEV0.LL) && isequal(Eo.BActive,Eb.BActive),'%s: BActive given before the call.',name);
     txt = evalc('try, f{1}(J,E0); failed = false; catch, failed = true; end');
     assert(failed && contains(txt,'INPUT.priceMat has incorrect length') && count(txt,'incorrect length') == 1,'%s: message for a field of wrong length.',name);
     Eempty = E0; Eempty.NumGrad = []; Eempty.HessEstFix = []; Eempty.ApproxHess = []; Eempty.RealMin = []; Eempty.ConstVarActive = [];
