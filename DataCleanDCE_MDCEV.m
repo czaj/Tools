@@ -220,8 +220,8 @@ end
 
 expenses = INPUT.Y .* INPUT.priceMat;
 income = INPUT.I;
-if sum(expenses>income)
-    error ('In some cases expenses (INPUT.Y.*INPUT.priceMat) are bigger than income (INPUT.Y). Adjust or reject those observations.')
+if sum(expenses > income.*(1+1e-12)) % the tolerance allows for rounding: a quantity computed as budget/price can give price*quantity one bit above the budget
+    error ('DCE:Data:Budget','In some cases expenses (INPUT.Y.*INPUT.priceMat) are bigger than income (INPUT.I). Adjust or reject those observations.')
 end
 
 EstimOpt.NVarA = size(INPUT.Xa,2); % Number of attributes
