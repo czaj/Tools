@@ -11,7 +11,7 @@ Tools is the shared MATLAB helper library of the packages at github.com/czaj. DC
 
       matlab -batch "addpath(genpath('<Tools>')); run_tools_tests"
 
-  Add `addpath(genpath('<DCE>'));` to include `tests/test_dataclean_options.m`, which otherwise skips itself.
+  Add `addpath(genpath('<DCE>')); addpath('<CDM>');` to include the tests of the DataClean functions and the full comparison of the option names; without them these parts skip themselves.
 - After a change to a function that DCE or CDM calls, run the tests of those packages as well (`DCE/tests`, `CDM/tests`).
 - In batch runs give `EstimOpt.OutputDir` (where result files go) explicitly; `EstimOpt.SaveTxtOutput = 0` switches the text log of the screen output off; `EstimOpt.Display = 0` suppresses the printed results tables.
 - Without the MATLAB desktop `cprintf` prints plain text, so the coloured messages of the packages (most of them start with `WARNING:`) are ordinary lines of the log. MATLAB warnings (`warning(...)`) are printed as `Warning: ...`.
@@ -25,7 +25,8 @@ Tools is the shared MATLAB helper library of the packages at github.com/czaj. DC
 
 ## Working in the code
 
-- Options are fields of `EstimOpt`. A field with a misspelt name is ignored without a message: when you add or read an option, check the exact name in `DataCleanDCE.m` and in the model that uses it.
+- Options are fields of `EstimOpt`. A field with a name that no function reads is ignored: the DataClean functions warn about it (`DCE:UnknownOption`, with the most similar known name), and about a value that they replace by the default (`DCE:InvalidOptionValue`). When you write or run a script for the user, treat either warning in the output as a mistake in the script: correct the name or the value and run again.
+- The known names are in `dceOptionNames.m`, which is generated from the sources of Tools, DCE and CDM. After you add, rename or remove an option in any of the three, run `updateOptionNames` (in `tests/`, the three repositories on the path) and commit the file; `tests/test_option_names.m` fails until you do.
 - `DataCleanDCE2`, `DataCleanDCE_MDCEV` and `DataCleanVCE` are copies of `DataCleanDCE` with additions. A correction to one of them usually belongs in the others too; `tests/test_dataclean_options.m` covers all four.
 - `genOutput_LCMXL` is an older copy of `genOutput` for LCMXL; the two are not kept in step automatically.
 - Add a test in `tests/` (a function `test_<name>` that raises an error on failure and prints a line when it passes) for every corrected defect; `run_tools_tests` picks it up by its name.

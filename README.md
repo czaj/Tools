@@ -40,6 +40,9 @@ The list covers the code written for this library. `help <function>` shows the h
 | `DataCleanDCE_MDCEV` | The same preparation for MDCEV and MMDCEV (needs `INPUT.priceMat` and `INPUT.I`); estimates the constants-only MDCEV (`Results.MDCEV0`). Needs `MDCEV` of the DCE package. |
 | `DataCleanVCE` | As `DataCleanDCE_MDCEV`, with the weights repeated for every choice task and without the output-file defaults of `setupDceOutputDefaults`. |
 | `checkDCESeparation` | Fast checks before estimation for obvious separation or non-identification, including linear-programming tests of complete and quasi-complete separation. Switched off with `EstimOpt.CheckSeparation = 0` (the linear programs alone with `EstimOpt.CheckLinearSeparation = 0`). Result in `Results.SeparationDiagnostics`. |
+| `dceCheckOptions` | Called by the DataClean functions: one warning (`DCE:UnknownOption`) that lists the fields of `EstimOpt` and `INPUT` which no function reads, each with the most similar known name. It changes nothing and never stops an estimation; it also returns the names. |
+| `dceOptionNames` | The field names of `EstimOpt`, `INPUT` and `OptimOpt` that the Tools, DCE and CDM code reads or sets (generated from the sources by `tests/updateOptionNames.m`). |
+| `dceWarnOptionValue` | The warning (`DCE:InvalidOptionValue`) of the DataClean functions when they replace a value that is not allowed by the default. |
 | `dceSimulationDefaults` | Defaults of the simulation settings (`Draws`, `NRep`, `HaltonSkip`, `HaltonLeap`, `HaltonShift`, `SobolLayout`, `Seed1`); values given by the user are kept. |
 | `setupDceOutputDefaults` | Finds the calling script, sets `EstimOpt.OutputDir` (default: the folder `output` next to that script, or in the current folder if no script is found) and starts the text log of the screen output (`EstimOpt.SaveTxtOutput = 0` switches the log off). |
 | `ExtendData` | Pads a data matrix so that every respondent has the same number of rows. |
@@ -93,7 +96,7 @@ The list covers the code written for this library. `help <function>` shows the h
 
 ## Defaults set by `DataCleanDCE`
 
-Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE` is called: it fills in the missing ones and builds `OptimOpt` from them. A field with a misspelt name is ignored without a message. The main defaults:
+Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE` is called: it fills in the missing ones and builds `OptimOpt` from them. A field whose name no function knows (usually a misspelt option) is ignored; `DataCleanDCE` and its variants then issue the warning `DCE:UnknownOption`, which names the field and the most similar known name. The main defaults:
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -109,7 +112,7 @@ Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE`
 | `ConstVarActive` | 0 | 1 if there are constraints on parameters (then `fmincon` is used) |
 | `CheckSeparation` | 1 | run `checkDCESeparation` |
 
-`OptimOpt` is an `optimoptions` object for `fminunc` (quasi-newton) with the analytical gradient, at most 10000 iterations, `outputf` as the output function and MATLAB's default tolerances (1e-6). `EstimOpt.FunctionTolerance`, `EstimOpt.StepTolerance` and `EstimOpt.OptimalityTolerance` set the tolerances one by one; `EstimOpt.eps` sets those not given. A value outside the allowed set of `Draws`, `HessEstFix`, `NumGrad`, `ApproxHess` or `RealMin` is replaced by the default without a message.
+`OptimOpt` is an `optimoptions` object for `fminunc` (quasi-newton) with the analytical gradient, at most 10000 iterations, `outputf` as the output function and MATLAB's default tolerances (1e-6). `EstimOpt.FunctionTolerance`, `EstimOpt.StepTolerance` and `EstimOpt.OptimalityTolerance` set the tolerances one by one; `EstimOpt.eps` sets those not given. A value outside the allowed set of `Draws`, `HessEstFix`, `NumGrad`, `ApproxHess` or `RealMin` is replaced by the default, with the warning `DCE:InvalidOptionValue` that gives the value and the default used; an empty value (`[]`) counts as not given. Both warnings are silent with `EstimOpt.Display = 0` and can be switched off with `warning('off',...)`.
 
 ## Tests
 
@@ -117,7 +120,7 @@ Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE`
 matlab -batch "addpath(genpath('C:\path\to\Tools')); run_tools_tests"
 ```
 
-`tests/run_tools_tests.m` runs every `tests/test_*.m`, prints PASS or FAIL for each file and ends with an error (a non-zero exit code of `matlab -batch`) if one fails. `test_dataclean_options` needs the DCE package on the path as well and skips itself without it.
+`tests/run_tools_tests.m` runs every `tests/test_*.m`, prints PASS or FAIL for each file and ends with an error (a non-zero exit code of `matlab -batch`) if one fails. The tests of the DataClean functions (`test_dataclean_options`, parts of `test_check_options` and `test_option_values`) need the DCE package on the path as well and skip themselves without it. `test_option_names` compares the list in `dceOptionNames.m` with the sources of Tools and of DCE and CDM when these are on the path; after an option was added, renamed or removed, run `updateOptionNames` (in `tests/`, with the three repositories on the path) to write the list again.
 
 ## Code written by others
 
