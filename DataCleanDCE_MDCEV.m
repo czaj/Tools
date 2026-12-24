@@ -210,10 +210,16 @@ if isfield(EstimOpt,'RealMin') == 0 || (EstimOpt.RealMin ~= 0 && EstimOpt.RealMi
     EstimOpt.RealMin = 0;
 end
 
-EstimOpt.Draws = 6; % 1 - pseudo-random, 2 - Latin Hypercube, 3 - Halton, 4 - Halton RR scrambled, 5 - Sobol, 6 - Sobol MAO scrambled
-EstimOpt.NSdSim = 1e4; % number of draws for simulating standard deviations
+if ~ismember(EstimOpt.Draws,1:7)
+    EstimOpt.Draws = 6; % 1 - pseudo-random, 2 - Latin Hypercube, 3 - Halton, 4 - Halton RR scrambled, 5 - Sobol, 6 - Sobol MAO scrambled, 7 - modified Latin hypercube (MLHS)
+end
+if isfield(EstimOpt,'NSdSim') == 0 || isempty(EstimOpt.NSdSim)
+    EstimOpt.NSdSim = 1e4; % number of draws for simulating standard deviations
+end
 
-EstimOpt.Profile = 1;
+if isfield(EstimOpt,'Profile') == 0 || isempty(EstimOpt.Profile)
+    EstimOpt.Profile = 1; % 1 - alpha-profile (default), 2 - gamma-profile; EstimOpt.SpecProfile takes precedence
+end
 %  EstimOpt.SpecProfile = [1 1 1; 1 1 1]; % First row for Alphas, second for gamma  
 
 %% OptimOpt
