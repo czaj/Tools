@@ -48,8 +48,12 @@ if isfield(INPUT,'Xm') && ~isempty(INPUT.Xm)
         utilityNames = [utilityNames;namesAM];
     end
 end
-if checkLinear && hasLinprog && ~isempty(utilityX)
-    D = choiceLinearSeparation(D,Y,utilityX,utilityNames,validChoice,EstimOpt,tol);
+if ~isempty(utilityX)
+    A = choiceDifferences(Y,utilityX,validChoice,EstimOpt);
+    D = differenceRank(D,A,utilityNames);
+    if checkLinear && hasLinprog
+        D = lpSeparation(D,'choice utility',A,utilityNames,tol);
+    end
 end
 
 [Xmea,missingMea] = respondentMatrix(getField(INPUT,'Xmea'),EstimOpt,getField(EstimOpt,'MissingIndMea'));
@@ -104,7 +108,8 @@ if showOutput && D.NMessages > 0
 end
 end
 
-function D = choiceLinearSeparation(D,y,X,names,valid,EstimOpt,tol)
+function A = choiceDifferences(y,X,valid,EstimOpt)
+A = zeros(0,size(X,2));
 if size(X,1) ~= numel(y)
     return
 end
@@ -130,7 +135,35 @@ for a = 1:NAlt
     parts{a} = X(rowChosen(k),:) - X((use(k)-1)*NAlt + a,:);
 end
 A = vertcat(parts{:});
-D = lpSeparation(D,'choice utility',A,names,tol);
+end
+
+function D = differenceRank(D,A,names)
+% The choices depend on the differences between the alternatives of a choice
+% task only. A variable that is the same for all alternatives, a constant for
+% every alternative and dummies for all levels of an attribute pass the rank
+% test of the design itself, but their parameters are not identified.
+A = A(all(isfinite(A),2),:);
+if isempty(A)
+    return
+end
+scale = max(abs(A),[],1);
+for j = find(scale == 0)
+    D = addIssue(D,sprintf('"%s" does not differ between the alternatives of any choice task: its parameter is not identified.',names{j}));
+end
+A = A(:,scale > 0)./scale(scale > 0);
+names = names(scale > 0);
+p = size(A,2);
+if p < 2
+    return
+end
+[~,R] = qr(A,0);
+[~,~,V] = svd(R);
+s = svd(R);
+r = sum(s > max(size(A))*eps(max(s)));
+if r < p
+    involved = names(any(abs(V(:,r+1:p)) > 1e-6,2));
+    D = addIssue(D,sprintf('The utility design is not identified: the differences between the alternatives have rank %d for %d parameters. Linearly dependent: %s.',r,p,strjoin(involved(:)',', ')));
+end
 end
 
 function D = outcomeLinearSeparation(D,outcomeName,block,y,X,names,valid,maxLevels,tol)
@@ -342,7 +375,7 @@ if isfield(EstimOpt,field) && numel(EstimOpt.(field)) == n
     elseif isnumeric(raw)
         names = cellstr(num2str(raw(:)));
     else
-        names = cellstr(raw);
+        names = reshape(cellstr(raw),[],1);
     end
 else
     names = strcat(prefix,cellstr(num2str((1:n)')));
