@@ -1,5 +1,7 @@
 function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE_MDCEV(INPUT,EstimOpt)
 
+dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+
 EstimOpt = setupDceOutputDefaults(EstimOpt);
 
 if nansum(INPUT.Y<0)

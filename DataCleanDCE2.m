@@ -1,5 +1,7 @@
 function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE2(INPUT,EstimOpt)
 
+dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+
 % global TolB
 % save tmp_DataCleanDCE
 % return
