@@ -335,6 +335,11 @@ if isstruct(Results) && isfield(Results,'output_txt') && ~isempty(Results.output
         return
     end
 end
+if isfield(EstimOpt,'SaveTxtOutput') && isequal(EstimOpt.SaveTxtOutput,0)
+    % no log was asked for: do not take another text file of the folder for it
+    filePath = '';
+    return
+end
 filePath = newestOutputLog(EstimOpt,saveDir);
 end
 
