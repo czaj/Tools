@@ -69,14 +69,20 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt)
 %
 %   CHECKS
 %   dceCheckData stops with an error (identifiers DCE:Data:...) when
-%   EstimOpt.NAlt*NCT*NP is not the number of rows, when Y has values other
-%   than 0, 1 and NaN, when a choice task has more than one chosen
-%   alternative, or when ID, CT or ALT do not agree with the order of the
-%   rows. dceCheckOptions warns about fields of EstimOpt and INPUT that no
-%   function reads (DCE:UnknownOption, usually a misspelt name). A value
-%   that is not allowed for Draws, HessEstFix, NumGrad, ApproxHess or
-%   RealMin is replaced by the default with the warning
-%   DCE:InvalidOptionValue.
+%   EstimOpt.NAlt*NCT*NP is not the number of rows of a field, when a field
+%   is a table or a cell array, when Y has values other than 0, 1 and NaN,
+%   when a choice task has more than one chosen alternative, when a weight
+%   is NaN or negative, or when ID, CT or ALT do not agree with the order of
+%   the rows. checkDCESeparation (Results.SeparationDiagnostics) prints a
+%   WARNING when parameters are not identified, for example with a constant
+%   for every alternative, or when the choices are separated.
+%   dceCheckOptions warns about fields of EstimOpt and INPUT that no
+%   function reads and that are similar to a known name
+%   (DCE:UnknownOption, usually a misspelt option), and lists other
+%   unknown fields. A value that is not allowed for Draws, HessEstFix,
+%   NumGrad, ApproxHess, RealMin, ConstVarActive or Display is replaced by
+%   the default with the warning DCE:InvalidOptionValue; an empty value
+%   counts as not given.
 %
 %   OPTIONS (fields of EstimOpt), to be set before the call
 %     NAlt, NCT, NP   alternatives in a choice task, choice tasks of a

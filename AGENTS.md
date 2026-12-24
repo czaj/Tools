@@ -25,9 +25,13 @@ Tools is the shared MATLAB helper library of the packages at github.com/czaj. DC
 
 ## Working in the code
 
-- Options are fields of `EstimOpt`. A field with a name that no function reads is ignored: the DataClean functions warn about it (`DCE:UnknownOption`, with the most similar known name), and about a value that they replace by the default (`DCE:InvalidOptionValue`). When you write or run a script for the user, treat either warning in the output as a mistake in the script: correct the name or the value and run again.
+- Options are fields of `EstimOpt`. A field with a name that no function reads is ignored: the DataClean functions warn about it when a known name is similar (`DCE:UnknownOption`, with that name), and about a value that they replace by the default (`DCE:InvalidOptionValue`). When you write or run a script for the user, treat either warning in the output as a mistake in the script: correct the name or the value and run again. Other unknown fields are listed in a line of text, `Fields that no function of the package reads: ...`: usually they are the script's own (the name of a data file), but an option you meant to set must not be among them. `EstimOpt.Display = 0` silences all three.
 - The DataClean functions first check the format of the data (`dceCheckData`; README, "Format of the data"; `help DataCleanDCE`). An error `DCE:Data:...` means that the data, `EstimOpt.NAlt`, `NCT` or `NP` are not what the models assume: correct the data or the three numbers. Do not get past it by marking rows in `INPUT.MissingInd`, and pass `INPUT.ID` (the respondent of each row) whenever the data have such a column, because a wrong order of the rows cannot be seen without it.
-- The known names are in `dceOptionNames.m`, which is generated from the sources of Tools, DCE and CDM. After you add, rename or remove an option in any of the three, run `updateOptionNames` (in `tests/`, the three repositories on the path) and commit the file; `tests/test_option_names.m` fails until you do.
+- The known names are in `dceOptionNames.m`, which is generated from the sources of Tools, DCE and CDM. After you add, rename or remove an option in any of the three, write it again with
+
+      matlab -batch "addpath(genpath('<Tools>')); addpath(genpath('<DCE>')); addpath('<CDM>'); updateOptionNames"
+
+  and commit the file. An outdated list causes no false warning, because a name that is not in it is looked up in the sources; but an option that was removed stays accepted and a new one is not suggested. `tests/test_option_names.m` prints a note when DCE or CDM are newer than the list, and fails when an option of Tools itself is missing.
 - `DataCleanDCE2`, `DataCleanDCE_MDCEV` and `DataCleanVCE` are copies of `DataCleanDCE` with additions. A correction to one of them usually belongs in the others too; `tests/test_dataclean_options.m` covers all four.
 - `genOutput_LCMXL` is an older copy of `genOutput` for LCMXL; the two are not kept in step automatically.
 - Add a test in `tests/` (a function `test_<name>` that raises an error on failure and prints a line when it passes) for every corrected defect; `run_tools_tests` picks it up by its name.

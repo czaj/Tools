@@ -1,6 +1,9 @@
 function test_option_names
-% dceOptionNames agrees with the sources of Tools and, when they are on the
-% path, of DCE and CDM; scanOptionNames tells code, comments and text apart.
+% dceOptionNames has every name that the sources of Tools use; scanOptionNames
+% tells code, comments and text apart. The list is also compared with DCE and
+% CDM when they are on the path. A difference there is printed as a note and is
+% not a failure: the packages change independently of each other, and
+% dceCheckOptions looks a name that is not in the list up in the sources.
 
 kinds = {'EstimOpt','INPUT','OptimOpt'};
 names = dceOptionNames();
@@ -43,24 +46,41 @@ assert(isequal(S.EstimOpt,{'Asked1';'Asked2';'Asked3';'Asked4';'Copy1';'Direct1'
 assert(isequal(S.INPUT,{'Xasked';'Xdirect'}) && isequal(S.OptimOpt,{'MaxIter'}) && isscalar(S.files) && isscalar(S.dynamic));
 S1 = scanOptionNames(fullfile(folder,'f.m')); % a single file
 assert(isequal(S1.EstimOpt,S.EstimOpt));
+S1 = scanOptionNames(fullfile(folder,'*.m')); % a pattern
+assert(isequal(S1.EstimOpt,S.EstimOpt));
+% the quick form for a few names: files without them and scripts are left out
+fid = fopen(fullfile(folder,'g.m'),'w'); fprintf(fid,'%% EstimOpt.Direct1 in a comment\nEstimOpt.Misspelt = 1; x = Direct1;\n'); fclose(fid);
+S1 = scanOptionNames(folder,{'Direct1','Misspelt','InComment','Loop'});
+assert(numel(S1.files) == 1 && ismember('Direct1',S1.EstimOpt) && ~any(ismember({'Misspelt','InComment','Loop'},S1.EstimOpt)));
+S1 = scanOptionNames(folder,{'Misspelt'});
+assert(isempty(S1.files) && isempty(S1.EstimOpt) && isempty(S1.INPUT));
 
-% the stored lists against the sources
+% the stored lists against the sources: this repository
 toolsRoot = fileparts(fileparts(mfilename('fullpath')));
+S = scanOptionNames(toolsRoot);
+for k = 1:3
+    missing = setdiff(S.(kinds{k}),names.(kinds{k}));
+    assert(isempty(missing),['dceOptionNames is out of date: the sources of Tools use %s.{%s}, which the list does not have. ', ...
+        'Run updateOptionNames with Tools, DCE and CDM on the path.'],kinds{k},strjoin(missing(:)',', '));
+end
+% and the packages that use it
 roots = {toolsRoot}; label = 'Tools';
 dceRoot = fileparts(fileparts(which('MNL')));
 cdmRoot = fileparts(which('CDM'));
 if ~isempty(dceRoot), roots{end+1} = dceRoot; label = [label,', DCE']; end
 if ~isempty(cdmRoot), roots{end+1} = cdmRoot; label = [label,', CDM']; end
 S = scanOptionNames(roots);
+note = '';
 for k = 1:3
     missing = setdiff(S.(kinds{k}),names.(kinds{k}));
-    assert(isempty(missing),['dceOptionNames is out of date: the sources (%s) use %s.{%s}, which the list does not have. ', ...
-        'Run updateOptionNames with Tools, DCE and CDM on the path.'],label,kinds{k},strjoin(missing(:)',', '));
+    if ~isempty(missing), note = sprintf('%s Not in the list: %s.{%s}.',note,kinds{k},strjoin(missing(:)',', ')); end
     if numel(roots) == 3
         stale = setdiff(names.(kinds{k}),S.(kinds{k}));
-        assert(isempty(stale),['dceOptionNames is out of date: no source file uses %s.{%s} any more. ', ...
-            'Run updateOptionNames with Tools, DCE and CDM on the path.'],kinds{k},strjoin(stale(:)',', '));
+        if ~isempty(stale), note = sprintf('%s No longer used: %s.{%s}.',note,kinds{k},strjoin(stale(:)',', ')); end
     end
+end
+if ~isempty(note)
+    fprintf('NOTE dceOptionNames.m is older than the sources of %s.%s Run updateOptionNames with Tools, DCE and CDM on the path.\n',label,note);
 end
 
 fprintf('OPTION_NAMES_TESTS_PASS (compared with the sources of %s)\n',label);

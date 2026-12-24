@@ -1,9 +1,9 @@
-function S = scanOptionNames(roots)
+function S = scanOptionNames(roots,only)
 % SCANOPTIONNAMES Field names of EstimOpt, INPUT and OptimOpt used in the sources.
 %
 %   S = scanOptionNames(roots) reads the .m files given in the cell array
-%   roots, each entry a folder (read with its subfolders) or a single file,
-%   and returns
+%   roots, each entry a folder (read with its subfolders), a single file or
+%   a pattern such as 'C:\folder\*.m', and returns
 %
 %     S.EstimOpt, S.INPUT, S.OptimOpt - sorted cell arrays of the field names
 %                 that the code reads or sets
@@ -11,11 +11,17 @@ function S = scanOptionNames(roots)
 %     S.dynamic - the files that reach a field of EstimOpt or INPUT through a
 %                 variable, as in EstimOpt.(name)
 %
+%   S = scanOptionNames(roots,only) analyses only the files that have one of
+%   the names in the cell array only, and of these only functions: a script
+%   sets options, so a misspelt name in a script kept in the folder of a
+%   package does not count as used. dceCheckOptions uses this form to look up
+%   the few names that are not in dceOptionNames.m.
+%
 % Folders named tests, the folders of code written by others (DERIVESTsuite,
 % Ordered_Probit, mmx_package, mtimesx, bubbleplot) and the unused MIMICx.m
 % are skipped. dceOptionNames.m holds the result for the Tools, DCE and CDM
-% repositories; tests/test_option_names.m fails when that file no longer
-% agrees with the sources, and updateOptionNames writes it again.
+% repositories; tests/updateOptionNames.m writes it again after the code has
+% changed, and tests/test_option_names.m compares it with the sources.
 %
 % What counts as a use of a name (comments are ignored, and so is the text
 % of messages for the first pattern):
@@ -34,6 +40,10 @@ function S = scanOptionNames(roots)
 
 if ischar(roots) || isstring(roots)
     roots = cellstr(roots);
+end
+wanted = '';
+if nargin > 1 && ~isempty(only)
+    wanted = ['[.''](?:',strjoin(only(:)','|'),')(?!\w)']; % the name as a field or as a text
 end
 skipFolders = {'tests','DERIVESTsuite','Ordered_Probit','mmx_package','mtimesx','bubbleplot'};
 skipFiles = {'MIMICx.m'}; % called by nothing; its field names are misspelt (DISPLAY, Latent, NVarCut)
@@ -62,7 +72,14 @@ for r = 1:numel(roots)
             continue
         end
         file = fullfile(folder,list(k).name);
-        [code,bare] = stripComments(fileread(file)); % bare: the same without the text between quotes
+        txt = fileread(file);
+        if ~isempty(wanted) && isempty(regexp(txt,wanted,'once'))
+            continue
+        end
+        [code,bare] = stripComments(txt); % bare: the same without the text between quotes
+        if ~isempty(wanted) && isempty(regexp(code,'^\s*function\>','once'))
+            continue
+        end
         files{end+1,1} = file; %#ok<AGROW>
         isDynamic = false;
         for q = 1:numel(kinds)
@@ -138,6 +155,8 @@ for k = 1:numel(lines)
         lines{k} = '';
         bareLines{k} = '';
         continue
+    elseif isempty(regexp(s,'[%''"]|\.\.\.','once'))
+        continue % no comment and no text in this line
     end
     b = s;
     quote = ''; % the quote character of the text we are in, or empty

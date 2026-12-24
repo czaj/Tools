@@ -1,9 +1,12 @@
 function test_check_options
 % dceCheckOptions: one warning (DCE:UnknownOption) for the fields of EstimOpt
-% and INPUT that nothing reads, with the most similar known name; nothing
-% for known fields, with Display = 0 or with the warning switched off. The
-% demo scripts of DCE and CDM set no unknown field. With DCE on the path:
-% the DataClean functions issue the warning and give the same results.
+% and INPUT that nothing reads and that have a similar known name; a line of
+% text, no warning, for the others, which usually belong to the script; nothing
+% for known fields, with Display = 0 or with the warning switched off. A
+% field that the code uses is never reported, also when the list in
+% dceOptionNames.m is older than the code. The demo scripts of DCE and CDM set
+% no unknown field. With DCE on the path: the DataClean functions issue the
+% warning and give the same results.
 state = warning; restore = onCleanup(@() warning(state)); %#ok<NASGU>
 warning('on','DCE:UnknownOption');
 
@@ -17,13 +20,18 @@ assert(strcmp(id,'DCE:UnknownOption') && count(txt,'Warning:') == 1,'one warning
 assert(isequal(unknown,{'EstimOpt.NamesMea_exp';'EstimOpt.HesEstFix';'EstimOpt.Xyz';'EstimOpt.display';'INPUT.XMea'}));
 assert(contains(msg,'EstimOpt.NamesMea_exp is not an option of the package - did you mean NamesMeaExp?'));
 assert(contains(msg,'EstimOpt.HesEstFix is not an option of the package - did you mean HessEstFix?'));
-assert(contains(msg,['EstimOpt.Xyz is not an option of the package.',newline]));
+assert(~contains(msg,'Xyz') && count(txt,'Fields that no function of the package reads: EstimOpt.Xyz. That is fine') == 1); % no similar known name: no warning
 assert(contains(msg,'EstimOpt.display is not an option of the package - did you mean Display?'));
 assert(contains(msg,'INPUT.XMea is not a field that the package reads - did you mean Xmea?'));
 assert(contains(msg,'warning(''off'',''DCE:UnknownOption'')'));
 lastwarn('');
 [txt,unknown] = evalc('dceCheckOptions(struct(''Y'',1),struct(''Drws'',3))');
 assert(isequal(unknown,{'EstimOpt.Drws'}) && count(txt,'Warning:') == 1 && contains(lastwarn,'did you mean Draws?'));
+
+% fields of the user's own only: no warning
+lastwarn('');
+[txt,unknown] = evalc('dceCheckOptions(struct(''Y'',1,''W_for_CT'',1,''Z'',1),struct(''NP'',1,''fnameinput'',''data.mat'',''CovariatesFile'',''x''))');
+assert(isequal(unknown,{'EstimOpt.fnameinput';'EstimOpt.CovariatesFile';'INPUT.W_for_CT';'INPUT.Z'}) && isempty(lastwarn) && count(txt,newline) == 1 && contains(txt,'EstimOpt.fnameinput, EstimOpt.CovariatesFile, INPUT.W_for_CT, INPUT.Z'));
 
 % known fields, also those that the functions add themselves
 K = struct('NP',10,'NCT',4,'NAlt',3,'Draws',6,'NamesA',{{'a'}},'NObs',40,'Rows',40,'MissingAlt',[],'OutputDir','x','ProjectName','p');
@@ -43,6 +51,14 @@ warning('on','DCE:UnknownOption');
 % never an error
 [txt,unknown] = evalc('dceCheckOptions([],''text'')');
 assert(isempty(unknown) && isempty(txt));
+
+% a list that is older than the code: the names are found in the sources, a misspelt one is still reported
+[~,short] = shortList(); %#ok<ASGLU> % dceOptionNames returns seven names until short is cleared
+assert(numel(dceOptionNames('EstimOpt')) == 4);
+[txt,unknown] = evalc('dceCheckOptions(struct(''Y'',1,''MissingInd'',0,''TIMES'',1,''xa'',1),struct(''NP'',1,''NObs'',1,''OutputLogFileAuto'',''x'',''NAltMissInd'',1,''HesEstFix'',1))');
+assert(isequal(unknown,{'EstimOpt.HesEstFix';'INPUT.xa'}) && count(txt,' is not a') == 2 && contains(txt,'did you mean HessEstFix?'),'a list that is older than the code: %s',strjoin(unknown',', '));
+clear short
+assert(numel(dceOptionNames('EstimOpt')) > 100);
 
 % the demo scripts set only known fields
 demos = cell(0,1);
@@ -84,11 +100,19 @@ for k = 1:size(cleaners,1)
     f = cleaners{k,1}; name = func2str(f); I = data{cleaners{k,2}}; E0 = opts{cleaners{k,2}};
     E0.SaveTxtOutput = 0; E0.OutputDir = tempdir; E0.ProjectName = 'tools_test';
     lastwarn('');
-    [~,J,R0,Eo] = evalc('f(I,E0)');
+    [~,J,R0,Eo,O] = evalc('f(I,E0)');
     [~,id] = lastwarn;
     assert(~strcmp(id,'DCE:UnknownOption'),'%s: warning for a correct call.',name);
     [txt,unknown] = evalc('dceCheckOptions(J,Eo)'); % the structures it returns can be passed in again
     assert(isempty(unknown) && isempty(txt),'%s returns a field that dceOptionNames does not have: %s',name,strjoin(unknown',', '));
+    if cleaners{k,2} == 1 % so can those of a model, whatever the age of the list
+        E1 = Eo; E1.Display = 0; % no output files
+        [~,M] = evalc('MNL(J,R0,E1,O)');
+        [~,short] = shortList(); %#ok<ASGLU>
+        unknown = dceCheckOptions(M.INPUT,M.EstimOpt);
+        clear short
+        assert(isempty(unknown),'MNL returns a field that is reported as unknown: %s',strjoin(unknown',', '));
+    end
     E1 = E0; E1.HesEstFix = 1; I1 = I; I1.xa = I.Xa;
     lastwarn('');
     [txt,~,R1,Eo] = evalc('f(I1,E1)');
@@ -100,6 +124,22 @@ for k = 1:size(cleaners,1)
 end
 
 fprintf('CHECK_OPTIONS_TESTS_PASS (%d demo scripts, 4 DataClean functions)\n',numel(demos));
+end
+
+function [folder,restore] = shortList()
+% puts a dceOptionNames.m with a few names only in front of the path, until restore is cleared
+folder = tempname; mkdir(folder);
+fid = fopen(fullfile(folder,'dceOptionNames.m'),'w');
+fprintf(fid,'%s\n','function names = dceOptionNames(structure)', ...
+    'names = struct(''EstimOpt'',{{''HessEstFix'';''NAlt'';''NCT'';''NP''}},''INPUT'',{{''Xa'';''Y''}},''OptimOpt'',{{''Display''}});', ...
+    'if nargin > 0, names = names.(structure); end','end');
+fclose(fid);
+addpath(folder,'-begin'); clear dceOptionNames
+restore = onCleanup(@() fullList(folder));
+end
+
+function fullList(folder)
+rmpath(folder); rmdir(folder,'s'); clear dceOptionNames
 end
 
 function cleanup(fmt,figs)

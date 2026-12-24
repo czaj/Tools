@@ -41,8 +41,10 @@ The list covers the code written for this library. `help <function>` shows the h
 | `DataCleanVCE` | As `DataCleanDCE_MDCEV`, with the weights repeated for every choice task and without the output-file defaults of `setupDceOutputDefaults`. |
 | `checkDCESeparation` | Fast checks before estimation for obvious separation or non-identification: parameters that are not identified because the differences between the alternatives are linearly dependent (a constant for every alternative, dummies for all levels of an attribute, a variable that is the same for all alternatives), and linear-programming tests of complete and quasi-complete separation. Switched off with `EstimOpt.CheckSeparation = 0` (the linear programs alone with `EstimOpt.CheckLinearSeparation = 0`). Result in `Results.SeparationDiagnostics`. |
 | `dceCheckData` | Called by the DataClean functions before anything else: stops with an error (`DCE:Data:...`) when the data cannot have the format described below, and warns about three things that are allowed but usually a mistake. |
-| `dceCheckOptions` | Called by the DataClean functions: one warning (`DCE:UnknownOption`) that lists the fields of `EstimOpt` and `INPUT` which no function reads, each with the most similar known name. It changes nothing and never stops an estimation; it also returns the names. |
+| `dceCheckOptions` | Called by the DataClean functions: one warning (`DCE:UnknownOption`) that lists the fields of `EstimOpt` and `INPUT` which no function reads and which are similar to a known name, each with that name. Other unknown fields, usually the script's own, are listed in a line of text ("Fields that no function of the package reads: ..."). It changes nothing and never stops an estimation; it also returns the names. Fields that the packages use themselves are never reported: a name that is not in `dceOptionNames` is looked up in the sources first. |
+| `dceCleanOptions` | Called by the DataClean functions: takes out empty option values and values of the wrong type (a text or a vector where a number is needed), so that the default applies. |
 | `dceOptionNames` | The field names of `EstimOpt`, `INPUT` and `OptimOpt` that the Tools, DCE and CDM code reads or sets (generated from the sources by `tests/updateOptionNames.m`). |
+| `scanOptionNames` | Finds these names in the source files; used by `dceCheckOptions` and `updateOptionNames`. |
 | `dceWarnOptionValue` | The warning (`DCE:InvalidOptionValue`) of the DataClean functions when they replace a value that is not allowed by the default. |
 | `dceSimulationDefaults` | Defaults of the simulation settings (`Draws`, `NRep`, `HaltonSkip`, `HaltonLeap`, `HaltonShift`, `SobolLayout`, `Seed1`); values given by the user are kept. |
 | `dceWithoutBackup` | Calls a function while the global `B_backup` is empty; the DataClean functions estimate the constants-only model with it, so that it does not start from the estimates of a model estimated earlier in the session. |
@@ -127,7 +129,7 @@ For `DataCleanDCE_MDCEV` and `DataCleanVCE`, whose `INPUT.Y` holds quantities, `
 
 ## Defaults set by `DataCleanDCE`
 
-Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE` is called: it fills in the missing ones and builds `OptimOpt` from them. A field whose name no function knows (usually a misspelt option) is ignored; `DataCleanDCE` and its variants then issue the warning `DCE:UnknownOption`, which names the field and the most similar known name. The main defaults:
+Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE` is called: it fills in the missing ones and builds `OptimOpt` from them. A field whose name no function knows is ignored. `DataCleanDCE` and its variants issue the warning `DCE:UnknownOption` when it is similar to a known name (usually a misspelt option), with that name, and list the other unknown fields in a line of text. The main defaults:
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -151,7 +153,11 @@ Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE`
 matlab -batch "addpath(genpath('C:\path\to\Tools')); run_tools_tests"
 ```
 
-`tests/run_tools_tests.m` runs every `tests/test_*.m`, prints PASS or FAIL for each file and ends with an error (a non-zero exit code of `matlab -batch`) if one fails. The tests of the DataClean functions (`test_dataclean_options`, parts of `test_check_options` and `test_option_values`) need the DCE package on the path as well and skip themselves without it. `test_option_names` compares the list in `dceOptionNames.m` with the sources of Tools and of DCE and CDM when these are on the path; after an option was added, renamed or removed, run `updateOptionNames` (in `tests/`, with the three repositories on the path) to write the list again.
+`tests/run_tools_tests.m` runs every `tests/test_*.m`, prints PASS or FAIL for each file and ends with an error (a non-zero exit code of `matlab -batch`) if one fails. The tests of the DataClean functions (`test_dataclean_options`, parts of `test_check_data`, `test_check_options` and `test_option_values`) need the DCE package on the path as well and skip themselves without it. `test_option_names` compares the list in `dceOptionNames.m` with the sources of Tools, and prints a note when DCE or CDM on the path are newer than the list. After an option was added, renamed or removed in one of the three repositories, this command writes the list again:
+
+```
+matlab -batch "addpath(genpath('C:\path\to\Tools')); addpath(genpath('C:\path\to\DCE')); addpath('C:\path\to\CDM'); updateOptionNames"
+```
 
 ## Code written by others
 
