@@ -170,8 +170,9 @@ elseif type == 1 % HLC
         beta(1:end - EstimOpt.WTP_space,:) = beta(1:end - EstimOpt.WTP_space,:).*beta(EstimOpt.WTP_matrix,:);
     end
     U = reshape(Xa*beta,[NAlt,NCT*NP*NClass]);
-    U = exp(U - max(U));% NAlt*NCT*NP x NClass U(isnan(U)) = 0;... % do not include alternatives which were not available
-    P = reshape(sum(Y .* U ./ sum(U,1),1),[NCT,NP*NClass]); % NCT x NP*NClass
+    U = exp(U - max(U)); % NAlt x NCT*NP*NClass
+    U(isnan(U)) = 0; % do not include alternatives which were not available
+    P = reshape(sum((Y == 1) .* U ./ sum(U,1),1),[NCT,NP*NClass]); % NCT x NP*NClass, NaN for a missing choice task
     P(isnan(reshape(Y(1,:),[NCT,NP*NClass]))) = 1;
     probs = prod(P,1); % 1 x NP*NClass
     probs = reshape(probs,[NP,NClass]);
