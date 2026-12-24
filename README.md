@@ -47,7 +47,7 @@ The list covers the code written for this library. `help <function>` shows the h
 | `dceSimulationDefaults` | Defaults of the simulation settings (`Draws`, `NRep`, `HaltonSkip`, `HaltonLeap`, `HaltonShift`, `SobolLayout`, `Seed1`); values given by the user are kept. |
 | `dceWithoutBackup` | Calls a function while the global `B_backup` is empty; the DataClean functions estimate the constants-only model with it, so that it does not start from the estimates of a model estimated earlier in the session. |
 | `setupDceOutputDefaults` | Finds the calling script, sets `EstimOpt.OutputDir` (default: the folder `output` next to that script, or in the current folder if no script is found) and starts the text log of the screen output (`EstimOpt.SaveTxtOutput = 0` switches the log off). |
-| `ExtendData` | Pads a data matrix so that every respondent has the same number of rows. |
+| `ExtendData` | Pads a data matrix with rows of `NaN` so that every respondent has the same number of rows (choice tasks without an answer, see "Format of the data"). |
 
 ### Draws
 
@@ -103,24 +103,27 @@ The list covers the code written for this library. `help <function>` shows the h
 - One row for every alternative of every choice task of every respondent, sorted by respondent, then by choice task, then by alternative. Every field of `INPUT` has `EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP` rows, except the coordinates `Crds` and `Crds2` of GWMNL, which have one row for each respondent. The models take the respondent and the choice task of a row from its position and from nothing else.
 - `INPUT.Y` is 1 in the row of the chosen alternative and 0 in the other rows of the choice task; `INPUT.Xa` holds the attributes, one column for each parameter (no constant is added). `INPUT.Xm`, `Xs`, `Xt`, `Xc`, `Xstr`, `Xmea`, `Xmea_exp` and `W` are optional.
 - A choice task without an answer keeps its rows, with `NaN` in `INPUT.Y` or 1 in `INPUT.MissingInd` in all of them; an alternative that was not available has `NaN` in `INPUT.Y` or 1 in `INPUT.MissingInd` in its row.
-- `INPUT.ID`, `INPUT.CT` and `INPUT.ALT` (identifiers of the respondent, the choice task and the alternative of each row; numbers, strings or categories) are optional. If they are given, the order of the rows is checked against them. Without them a data set sorted by choice task first cannot be told from a correct one.
+- `INPUT.ID`, `INPUT.CT` and `INPUT.ALT` (identifiers of the respondent, the choice task and the alternative of each row; numbers, strings or categories) are optional. If they are given, the order of the rows is checked against them (a value may be missing in rows that are not used). Without them a data set sorted by choice task first cannot be told from a correct one.
 
 `dceCheckData` runs these checks at the start of every DataClean function:
 
 | Identifier | Raised when |
 |---|---|
 | `DCE:Data:Dimensions` (error) | `EstimOpt.NAlt`, `NCT` or `NP` is missing or not a positive whole number |
-| `DCE:Data:MissingField`, `DCE:Data:RowCount` (errors) | `INPUT.Y` or `INPUT.Xa` is missing; the number of rows is not `NAlt*NCT*NP` |
+| `DCE:Data:MissingField`, `DCE:Data:RowCount` (errors) | `INPUT.Y` or `INPUT.Xa` is missing; one of the fields listed above does not have `NAlt*NCT*NP` rows |
+| `DCE:Data:NotNumeric` (error) | a field is a table, a cell array or something else that is not made of numbers |
 | `DCE:Data:MissingInd` (error) | `INPUT.MissingInd` has values other than 0 and 1 |
 | `DCE:Data:YCoding` (error) | `INPUT.Y` has values other than 0, 1 and `NaN`, for example the number of the chosen alternative |
 | `DCE:Data:MultipleChoices` (error) | a choice task has more than one chosen alternative: the usual sign of a wrong order of the rows or a wrong `NAlt` or `NCT` |
 | `DCE:Data:NoObservations` (error) | no choice task has a chosen alternative |
 | `DCE:Data:TasksWithoutChoice` | a choice task has no chosen alternative and is not marked as missing: an error when `INPUT.MissingInd` is used, otherwise a warning (the task is treated as not answered, as before) |
 | `DCE:Data:RespondentOrder`, `DCE:Data:TaskOrder`, `DCE:Data:AlternativeOrder` (errors) | `INPUT.ID`, `INPUT.CT` or `INPUT.ALT` is given and does not agree with the order of the rows |
-| `DCE:Data:VariesWithinRespondent` (warning) | `INPUT.Xc`, `Xstr`, `Xmea`, `Xmea_exp`, `Xt` or `W`, which the models read from the first row of each respondent, differ between the rows of a respondent |
+| `DCE:Data:AlternativeOrder` (warning) | `INPUT.ALT` shows that the alternatives are not in the same order in all choice tasks. The estimates do not depend on it, but the constants-only model takes the alternative from the position of the row, so the log-likelihood at constants and McFadden's pseudo-R2 of all models do |
+| `DCE:Data:Weights` (error) | `INPUT.W` is `NaN`, infinite or negative for a respondent |
+| `DCE:Data:VariesWithinRespondent` (warning) | `INPUT.Xc`, `Xstr`, `Xmea`, `Xmea_exp`, `Xt` or `W`, which the models read from the first row of each respondent, have another value in a later row that is used |
 | `DCE:Data:XaNotFinite` (warning) | `INPUT.Xa` has `NaN` or `Inf` in a row that is used |
 
-For `DataCleanDCE_MDCEV` and `DataCleanVCE`, whose `INPUT.Y` holds quantities, the checks of `INPUT.Y` and the two last warnings do not apply.
+For `DataCleanDCE_MDCEV` and `DataCleanVCE`, whose `INPUT.Y` holds quantities, `INPUT.priceMat` and `INPUT.I` are required too, `DCE:Data:YCoding` means a negative quantity, `DCE:Data:TasksWithoutChoice` (always an error) a choice task without a positive quantity, which MDCEV and MMDCEV do not support, `DCE:Data:AlternativeOrder` is always an error (these models have parameters for each position), and `DCE:Data:Budget` means an expenditure above the budget. `DCE:Data:MultipleChoices` and the two last warnings do not apply.
 
 ## Defaults set by `DataCleanDCE`
 

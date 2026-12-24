@@ -12,8 +12,13 @@ function INPUT = dceCheckData(INPUT,EstimOpt,caller,choices)
 %     DCE:Data:Dimensions        EstimOpt.NAlt, NCT or NP is missing or not a
 %                                positive whole number
 %     DCE:Data:MissingField      INPUT.Y or INPUT.Xa is missing
-%     DCE:Data:RowCount          INPUT.Xa, INPUT.Y, INPUT.MissingInd, INPUT.ID,
-%                                INPUT.CT or INPUT.ALT do not have NAlt*NCT*NP rows
+%     DCE:Data:NotNumeric        a field of INPUT is a table, a cell array or
+%                                something else that is not made of numbers
+%     DCE:Data:RowCount          INPUT.Y, Xa, Xm, Xs, Xt, Xc, Xstr, Xmea, Xmea_exp,
+%                                W, MissingInd, ID, CT or ALT do not have
+%                                NAlt*NCT*NP rows
+%     DCE:Data:Weights           INPUT.W has NaN, Inf or a negative weight in the
+%                                first row of a respondent
 %     DCE:Data:MissingInd        INPUT.MissingInd has values other than 0 and 1
 %     DCE:Data:YCoding           INPUT.Y has values other than 0, 1 and NaN in
 %                                rows that are not marked in INPUT.MissingInd
@@ -23,6 +28,7 @@ function INPUT = dceCheckData(INPUT,EstimOpt,caller,choices)
 %     DCE:Data:NoObservations    no choice task has a chosen alternative
 %     DCE:Data:RespondentOrder   INPUT.ID is given and is not one value for each
 %                                block of NAlt*NCT rows, different between blocks
+%                                (in rows that are not used a value may be missing)
 %     DCE:Data:TaskOrder         INPUT.CT is given and is not one value for each
 %                                block of NAlt rows, different within a respondent
 %     DCE:Data:AlternativeOrder  INPUT.ALT is given and a value is repeated
@@ -33,9 +39,14 @@ function INPUT = dceCheckData(INPUT,EstimOpt,caller,choices)
 %     DCE:Data:TasksWithoutChoice  INPUT.MissingInd is not used and choice tasks
 %                                have INPUT.Y = 0 in all rows: they are treated as
 %                                tasks without an answer (as before)
+%     DCE:Data:AlternativeOrder  INPUT.ALT has the same values in every choice
+%                                task, but not in the same order: the estimates do
+%                                not depend on it, the log-likelihood at constants
+%                                and McFadden's pseudo-R2 do
 %     DCE:Data:VariesWithinRespondent  INPUT.Xc, Xstr, Xmea, Xmea_exp, Xt or W,
 %                                which the models read from the first row of each
-%                                respondent, differ between the rows of a respondent
+%                                respondent, have another value in a later row that
+%                                is used
 %     DCE:Data:XaNotFinite       INPUT.Xa has NaN or Inf in a row that is used
 %
 %   INPUT.ID, INPUT.CT and INPUT.ALT are optional identifiers of the respondent,
@@ -43,11 +54,17 @@ function INPUT = dceCheckData(INPUT,EstimOpt,caller,choices)
 %   categories). They are used for these checks only. Identifiers that are not
 %   numeric are returned as numbers (1 for the first value met, 2 for the
 %   second, ...), because the DataClean functions convert every field of INPUT
-%   to double. Nothing else in INPUT is changed.
+%   to double. INPUT.Y, W, MissingInd, ID, CT, ALT, priceMat and I are returned
+%   as columns when they are given as rows. Nothing else in INPUT is changed.
 %
 %   dceCheckData(INPUT,EstimOpt,caller,false) is the form for DataCleanDCE_MDCEV
-%   and DataCleanVCE, whose INPUT.Y holds quantities: only the dimensions, the
-%   number of rows, INPUT.MissingInd and the identifiers are checked.
+%   and DataCleanVCE, whose INPUT.Y holds quantities. INPUT.priceMat and INPUT.I
+%   are required as well. DCE:Data:YCoding means a negative quantity and
+%   DCE:Data:TasksWithoutChoice a choice task without a positive quantity, which
+%   MDCEV and MMDCEV do not support (a respondent with only such tasks is removed
+%   by the DataClean function). Another order of the alternatives is an error,
+%   because these models have parameters for each position. The two last warnings
+%   are not issued.
 %
 %   A warning is switched off with warning('off',identifier).
 %
@@ -81,13 +98,43 @@ end
 NAlt = double(EstimOpt.NAlt); NCT = double(EstimOpt.NCT); NP = double(EstimOpt.NP);
 N = NAlt*NCT*NP;
 
-%% INPUT.Y, INPUT.Xa and the number of rows
-if ~isfield(INPUT,'Y') || ~isfield(INPUT,'Xa')
-    if ~isfield(INPUT,'Y'), name = 'Y'; else, name = 'Xa'; end
-    error('DCE:Data:MissingField','INPUT.%s is missing. %s needs INPUT.Y and INPUT.Xa. %s',name,caller,order)
+%% the fields of INPUT: present, made of numbers, one row for every alternative
+needed = {'Y','Xa'};
+byRow = {'Xm','Xs','Xt','Xc','Xstr','Xmea','Xmea_exp','W'};
+if ~choices
+    needed = {'Y','Xa','priceMat','I'};
+    byRow = [{'priceMat','I'},byRow];
+end
+for i = 1:numel(needed)
+    if ~isfield(INPUT,needed{i}) || (i > 2 && isempty(INPUT.(needed{i})))
+        error('DCE:Data:MissingField','INPUT.%s is missing. %s needs INPUT.%s. %s',needed{i},caller,strjoin(needed,', INPUT.'),order)
+    end
+end
+fields = setdiff(fieldnames(INPUT),{'ID','CT','ALT'},'stable');
+for i = 1:numel(fields)
+    v = INPUT.(fields{i});
+    if ~isnumeric(v) && ~islogical(v)
+        try
+            double(v);
+        catch
+            error('DCE:Data:NotNumeric','INPUT.%s is a %s, which cannot be converted to numbers. Every field of INPUT must be a numeric array with one row for every row of the data (for a table T, for example, INPUT.Y = T.choice and INPUT.Xa = T{:,{''cost'',''quality''}}).',fields{i},class(v))
+        end
+    end
+end
+for name = {'Y','W','MissingInd','ID','CT','ALT','priceMat','I'} % a row vector is turned into a column
+    if isfield(INPUT,name{1}) && isrow(INPUT.(name{1})) && numel(INPUT.(name{1})) == N
+        INPUT.(name{1}) = reshape(INPUT.(name{1}),[],1);
+    end
 end
 if size(INPUT.Xa,1) ~= N || numel(INPUT.Y) ~= N
     error('DCE:Data:RowCount','INPUT.Xa has %d rows and INPUT.Y has %d elements, but EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP = %d*%d*%d = %d. %s',size(INPUT.Xa,1),numel(INPUT.Y),NAlt,NCT,NP,N,order)
+end
+for i = 1:numel(byRow)
+    name = byRow{i};
+    if ~isfield(INPUT,name) || isempty(INPUT.(name)) || size(INPUT.(name),1) == N || (strcmp(name,'W') && numel(INPUT.W) == N)
+        continue
+    end
+    error('DCE:Data:RowCount','INPUT.%s has %d rows; it needs one for every row of the data (EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP = %d*%d*%d = %d). The value of a variable that describes the respondent or the choice task is repeated in all of its rows. %s',name,size(INPUT.(name),1),NAlt,NCT,NP,N,order)
 end
 
 %% INPUT.MissingInd
@@ -108,6 +155,7 @@ if isfield(INPUT,'MissingInd') && ~isempty(INPUT.MissingInd)
 end
 
 %% choices: coding of INPUT.Y, one chosen alternative in a choice task
+used = ~M & ~isnan(double(INPUT.Y(:))); % the rows that are used: completed below by the choice tasks
 if choices
     Y = double(INPUT.Y(:));
     bad = ~M & ~(Y == 0 | Y == 1 | isnan(Y));
@@ -141,6 +189,40 @@ if choices
             warning('DCE:Data:TasksWithoutChoice','%d of %d choice tasks have no chosen alternative (INPUT.Y is not 1 in any of their rows); the first is choice task %d of respondent %d (rows %d to %d). They are treated as choice tasks without an answer and are not used. If that is intended, mark them in INPUT.MissingInd or with NaN in INPUT.Y. If not: %s',sum(none),NCT*NP,t-NCT*(ceil(t/NCT)-1),ceil(t/NCT),(t-1)*NAlt+1,t*NAlt,causes)
         end
     end
+    used = used & repelem(chosen(:) == 1 & ~skipped(:),NAlt);
+end
+
+%% quantities: not negative, a positive one in every choice task
+if ~choices
+    Ym = reshape(double(INPUT.Y(:)),NAlt,NCT*NP);
+    Mm = reshape(M,NAlt,NCT*NP);
+    bad = Ym(:) < 0 & ~M;
+    if any(bad)
+        r = find(bad,1);
+        error('DCE:Data:YCoding','INPUT.Y holds the quantities of the alternatives, which cannot be negative. It is negative in %d of %d rows; the first is row %d with the value %g.',sum(bad),N,r,Ym(r))
+    end
+    none = ~any(Ym > 0 & ~Mm,1);
+    used = used & repelem(~none(:),NAlt);
+    if all(none)
+        error('DCE:Data:NoObservations','No choice task has a positive quantity (INPUT.Y > 0 in a row that is not marked in INPUT.MissingInd), so there is nothing to estimate.')
+    end
+    missing = none; % the choice tasks that the DataClean function treats as missing
+    if useM, missing = all(Mm,1); end
+    none = none & ~repelem(all(reshape(missing,NCT,NP),1),1,NCT); % it removes the respondents who have no other tasks
+    if any(none)
+        t = find(none,1);
+        error('DCE:Data:TasksWithoutChoice','%d of %d choice tasks have no positive quantity in INPUT.Y or are marked in INPUT.MissingInd; the first is choice task %d of respondent %d (rows %d to %d). MDCEV and MMDCEV need at least one consumed alternative in every choice task and do not support missing choice tasks. Leave them out of the data: for MDCEV, which treats the choice tasks as independent, by using EstimOpt.NCT = 1 and EstimOpt.NP = the number of choice tasks that remain; for MMDCEV leave out the respondents who have such tasks.',sum(none),NCT*NP,t-NCT*(ceil(t/NCT)-1),ceil(t/NCT),(t-1)*NAlt+1,t*NAlt)
+    end
+end
+
+%% weights
+if isfield(INPUT,'W') && ~isempty(INPUT.W)
+    w = double(INPUT.W(1:NAlt*NCT:N)); % the row that is read
+    bad = (~isfinite(w(:)) | w(:) < 0) & any(reshape(used,NAlt*NCT,NP),1)'; % respondents without an answer are removed
+    if any(bad)
+        k = find(bad,1);
+        error('DCE:Data:Weights','INPUT.W must hold finite weights that are not negative. The weight of %d of %d respondents (the value in the first row of each) is not; the first is respondent %d (row %d) with the value %g.',sum(bad),NP,k,(k-1)*NAlt*NCT+1,w(k))
+    end
 end
 
 %% identifiers, if given
@@ -154,43 +236,60 @@ for i = find(hasId)
         error('DCE:Data:RowCount','INPUT.%s must be a vector of numbers, strings or categories with one element for every row of the data (%d); it is a %s of size %s.',name,N,class(v),mat2str(size(v)))
     end
     v = v(:);
-    if any(ismissing(v))
-        error('DCE:Data:RowCount','INPUT.%s has %d missing values (NaN, <missing> or <undefined>); the first is in row %d. Every row needs its identifier.',name,sum(ismissing(v)),find(ismissing(v),1))
+    gone = ismissing(v); % allowed in rows that are not used, for example those that ExtendData adds
+    if any(gone & used)
+        error('DCE:Data:RowCount','INPUT.%s has %d missing values (NaN, <missing> or <undefined>) in rows that are used; the first is in row %d.',name,sum(gone & used),find(gone & used,1))
     end
-    [~,~,g{i}] = unique(v,'stable');
+    g{i} = NaN(N,1);
+    [~,~,g{i}(~gone)] = unique(v(~gone),'stable');
     if ~(isnumeric(INPUT.(name)) || islogical(INPUT.(name)))
         INPUT.(name) = g{i}; % the DataClean functions convert every field to double
     end
 end
 if ~isempty(g{1}) % respondents: one value in each block of NAlt*NCT rows, different between the blocks
     G = reshape(g{1},NAlt*NCT,NP);
-    k = find(any(G ~= G(1,:),1),1);
+    values = numel(unique(g{1}(~isnan(g{1}))));
+    k = find(max(G,[],1) > min(G,[],1),1);
     if ~isempty(k)
-        error('DCE:Data:RespondentOrder','INPUT.ID has %d different values in rows %d to %d, which are the rows of respondent number %d when every respondent has EstimOpt.NAlt*EstimOpt.NCT = %d*%d = %d rows (INPUT.ID has %d different values, EstimOpt.NP = %d). %s',numel(unique(G(:,k))),(k-1)*NAlt*NCT+1,k*NAlt*NCT,k,NAlt,NCT,NAlt*NCT,max(g{1}),NP,order)
+        error('DCE:Data:RespondentOrder','INPUT.ID has %d different values in rows %d to %d, which are the rows of respondent number %d when every respondent has EstimOpt.NAlt*EstimOpt.NCT = %d*%d = %d rows (INPUT.ID has %d different values, EstimOpt.NP = %d). %s',numel(unique(G(~isnan(G(:,k)),k))),(k-1)*NAlt*NCT+1,k*NAlt*NCT,k,NAlt,NCT,NAlt*NCT,values,NP,order)
     end
-    [~,ia] = unique(G(1,:),'stable');
+    G = max(G,[],1);
+    [~,ia] = unique(G,'stable'); % NaN (a respondent without any identifier) is never the same as another value
     if numel(ia) < NP
-        k2 = setdiff(1:NP,ia); k2 = k2(1); k1 = find(G(1,:) == G(1,k2),1);
-        error('DCE:Data:RespondentOrder','The same value of INPUT.ID is found in rows %d to %d and in rows %d to %d, which are the rows of respondents number %d and %d when every respondent has EstimOpt.NAlt*EstimOpt.NCT = %d rows (INPUT.ID has %d different values, EstimOpt.NP = %d). %s',(k1-1)*NAlt*NCT+1,k1*NAlt*NCT,(k2-1)*NAlt*NCT+1,k2*NAlt*NCT,k1,k2,NAlt*NCT,max(g{1}),NP,order)
+        k2 = setdiff(1:NP,ia); k2 = k2(1); k1 = find(G == G(k2),1);
+        error('DCE:Data:RespondentOrder','The same value of INPUT.ID is found in rows %d to %d and in rows %d to %d, which are the rows of respondents number %d and %d when every respondent has EstimOpt.NAlt*EstimOpt.NCT = %d rows (INPUT.ID has %d different values, EstimOpt.NP = %d). %s',(k1-1)*NAlt*NCT+1,k1*NAlt*NCT,(k2-1)*NAlt*NCT+1,k2*NAlt*NCT,k1,k2,NAlt*NCT,values,NP,order)
     end
 end
 if ~isempty(g{2}) % choice tasks: one value in each block of NAlt rows, different within a respondent
     C = reshape(g{2},NAlt,NCT*NP);
-    t = find(any(C ~= C(1,:),1),1);
+    t = find(max(C,[],1) > min(C,[],1),1);
     if ~isempty(t)
-        error('DCE:Data:TaskOrder','INPUT.CT has %d different values in rows %d to %d, which are the rows of choice task %d of respondent %d when every choice task has EstimOpt.NAlt = %d rows. %s',numel(unique(C(:,t))),(t-1)*NAlt+1,t*NAlt,t-NCT*(ceil(t/NCT)-1),ceil(t/NCT),NAlt,order)
+        error('DCE:Data:TaskOrder','INPUT.CT has %d different values in rows %d to %d, which are the rows of choice task %d of respondent %d when every choice task has EstimOpt.NAlt = %d rows. %s',numel(unique(C(~isnan(C(:,t)),t))),(t-1)*NAlt+1,t*NAlt,t-NCT*(ceil(t/NCT)-1),ceil(t/NCT),NAlt,order)
     end
-    C = sort(reshape(C(1,:),NCT,NP),1);
+    C = sort(reshape(max(C,[],1),NCT,NP),1);
     k = find(any(diff(C,1,1) == 0,1),1);
     if ~isempty(k)
         error('DCE:Data:TaskOrder','The same value of INPUT.CT is found in two choice tasks of respondent %d (rows %d to %d) when every respondent has EstimOpt.NCT = %d choice tasks of EstimOpt.NAlt = %d rows. %s',k,(k-1)*NAlt*NCT+1,k*NAlt*NCT,NCT,NAlt,order)
     end
 end
-if ~isempty(g{3}) % alternatives: no value twice in a choice task
-    A = sort(reshape(g{3},NAlt,NCT*NP),1);
-    t = find(any(diff(A,1,1) == 0,1),1);
+if ~isempty(g{3}) % alternatives: no value twice in a choice task, the same order in all choice tasks
+    A = reshape(g{3},NAlt,NCT*NP);
+    S = sort(A,1);
+    t = find(any(diff(S,1,1) == 0,1),1);
     if ~isempty(t)
         error('DCE:Data:AlternativeOrder','The same value of INPUT.ALT is found twice in rows %d to %d, which are the rows of choice task %d of respondent %d when every choice task has EstimOpt.NAlt = %d rows. %s',(t-1)*NAlt+1,t*NAlt,t-NCT*(ceil(t/NCT)-1),ceil(t/NCT),NAlt,order)
+    end
+    full = find(~any(isnan(A),1));
+    if ~isempty(full) && all(S(:,full) == S(:,full(1)),'all') % the same alternatives in every choice task (otherwise their order says nothing)
+        t = full(find(any(A(:,full) ~= A(:,full(1)),1),1));
+        if ~isempty(t)
+            txt = sprintf('The alternatives are not in the same order in all choice tasks: INPUT.ALT in rows %d to %d has another order than in rows %d to %d.',(t-1)*NAlt+1,t*NAlt,(full(1)-1)*NAlt+1,full(1)*NAlt);
+            if choices
+                warning('DCE:Data:AlternativeOrder','%s The estimates do not depend on the order, but the constants-only model takes the alternative from the position of the row in the choice task: its log-likelihood (Results.MNL0) and McFadden''s pseudo-R2 of all models will not be those of a model with one constant for each alternative. Sort the rows of each choice task by alternative.',txt)
+            else
+                error('DCE:Data:AlternativeOrder','%s MDCEV and MMDCEV take the alternative from the position of the row in the choice task (each has its own profile parameter). %s',txt,order)
+            end
+        end
     end
 end
 
@@ -211,7 +310,7 @@ if choices
             continue
         end
         B = reshape(v,NAlt*NCT,NP,[]);
-        differs = any(max(B,[],1,'omitnan') > min(B,[],1,'omitnan'),3);
+        differs = any(any(B ~= B(1,:,:) & ~isnan(B) & reshape(used,NAlt*NCT,NP),1),3); % a row that is used has another value than the first row
         if any(differs)
             k = find(differs,1);
             txt = sprintf('%s INPUT.%s: %d of %d respondents, the first is respondent %d (rows %d to %d).',txt,name,sum(differs),NP,k,(k-1)*NAlt*NCT+1,k*NAlt*NCT);
@@ -220,10 +319,9 @@ if choices
     if ~isempty(txt)
         warning('DCE:Data:VariesWithinRespondent','Variables that the models read from the first row of each respondent differ between the rows of a respondent.%s Either they are not characteristics of the respondent, or the rows are not sorted by respondent, or EstimOpt.NAlt*EstimOpt.NCT = %d is not the number of rows of a respondent.',txt,NAlt*NCT)
     end
-    used = ~M & ~isnan(Y) & reshape(repmat(chosen == 1 & ~skipped,NAlt,1),N,1);
     bad = used & any(~isfinite(double(INPUT.Xa)),2);
     if any(bad)
         r = find(bad,1);
-        warning('DCE:Data:XaNotFinite','INPUT.Xa has NaN or Inf in %d rows of alternatives that are used; the first is row %d, column %d. The likelihood of the models is not defined for such a row. An alternative that was not available is marked with NaN in INPUT.Y or 1 in INPUT.MissingInd.',sum(bad),r,find(~isfinite(double(INPUT.Xa(r,:))),1))
+        warning('DCE:Data:XaNotFinite','INPUT.Xa has NaN or Inf in %d rows of alternatives that are used; the first is row %d, column %d. Depending on the model such an alternative is left out of the choice task without a message, or the likelihood is not defined. An alternative that was not available is marked with NaN in INPUT.Y or 1 in INPUT.MissingInd.',sum(bad),r,find(~isfinite(double(INPUT.Xa(r,:))),1))
     end
 end

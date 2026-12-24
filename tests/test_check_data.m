@@ -21,7 +21,7 @@ ID = kron((1:NP)',ones(NAlt*NCT,1)); CT = repmat(kron((1:NCT)',ones(NAlt,1)),NP,
 lastwarn('');
 [txt,Io] = evalc('dceCheckData(I0,E0,''DataCleanDCE'')');
 assert(isequal(Io,I0) && isempty(lastwarn) && isempty(txt));
-I = I0; I.ID = ID; I.CT = CT; I.ALT = ALT; I.MissingInd = zeros(N,1); I.Xc = kron(randn(NP,2),ones(NAlt*NCT,1)); I.W = kron(rand(NP,1),ones(NAlt*NCT,1));
+I = I0; I.ID = ID; I.CT = CT; I.ALT = ALT; I.Crds = rand(NP,2); I.Crds2 = rand(NP,1); I.MissingInd = zeros(N,1); I.Xc = kron(randn(NP,2),ones(NAlt*NCT,1)); I.W = kron(rand(NP,1),ones(NAlt*NCT,1));
 [txt,Io] = evalc('dceCheckData(I,E0)');
 assert(isequal(Io,I) && isempty(lastwarn) && isempty(txt));
 % identifiers that are not numbers are returned as numbers
@@ -35,6 +35,22 @@ assert(isequaln(Io,I) && isempty(lastwarn) && isempty(txt));
 I = I0; I.Y(1:NAlt) = [9;9;9]; I.MissingInd = zeros(N,1); I.MissingInd(1:NAlt) = 1; % anything in rows that are marked
 [txt,Io] = evalc('dceCheckData(I,E0)');
 assert(isequal(Io,I) && isempty(lastwarn) && isempty(txt));
+% an unbalanced panel filled up by ExtendData: the rows it adds are NaN in every column, also in the identifiers
+D = [ID,CT,ALT,I0.Y,I0.Xa,kron(randn(NP,1),ones(NAlt*NCT,1))]; D((ID == 2 & CT > 2) | (ID == 4 & CT == 4),:) = [];
+D = ExtendData(D,1);
+I = struct('ID',D(:,1),'CT',D(:,2),'ALT',D(:,3),'Y',D(:,4),'Xa',D(:,5:6),'Xc',D(:,7));
+[txt,Io] = evalc('dceCheckData(I,E0)');
+assert(isequaln(Io,I) && sum(isnan(I.ID)) == 3*NAlt && isempty(lastwarn) && isempty(txt));
+I.ID = string(I.ID); Io = dceCheckData(I,E0);
+assert(isequaln(Io.ID,D(:,1)) && isempty(lastwarn));
+
+% rows instead of columns: returned as columns
+I = I0; I.Y = I0.Y'; I.W = ones(1,N); I.MissingInd = zeros(1,N); I.ID = ID'; I.ALT = ALT';
+Io = dceCheckData(I,E0);
+assert(isequal(Io,struct('Y',I0.Y,'Xa',I0.Xa,'W',ones(N,1),'MissingInd',zeros(N,1),'ID',ID,'ALT',ALT)) && isempty(lastwarn));
+% other alternatives in every choice task: their order says nothing
+I = I0; I.ALT = ALT; I.ALT(NAlt+1:2*NAlt) = [9 7 8];
+assert(isequal(dceCheckData(I,E0),I) && isempty(lastwarn));
 
 %% errors
 E = rmfield(E0,'NAlt'); expectError(@() dceCheckData(I0,E),'DCE:Data:Dimensions','EstimOpt.NAlt');
@@ -42,6 +58,12 @@ E = E0; E.NP = 4.5; expectError(@() dceCheckData(I0,E),'DCE:Data:Dimensions','4.
 E = E0; E.NCT = 0; expectError(@() dceCheckData(I0,E),'DCE:Data:Dimensions','EstimOpt.NCT');
 expectError(@() dceCheckData(rmfield(I0,'Y'),E0),'DCE:Data:MissingField','INPUT.Y');
 E = E0; E.NCT = 5; expectError(@() dceCheckData(I0,E),'DCE:Data:RowCount','3*5*5 = 75');
+I = I0; I.Y = table(I0.Y,'VariableNames',{'choice'}); expectError(@() dceCheckData(I,E0),'DCE:Data:NotNumeric','INPUT.Y is a table');
+I = I0; I.Xm = num2cell(ID); expectError(@() dceCheckData(I,E0),'DCE:Data:NotNumeric','INPUT.Xm is a cell');
+for name = {'Xm','Xs','Xt','Xc','Xstr','Xmea','Xmea_exp','W'} % one row for each respondent instead of one for each row of the data
+    I = I0; I.(name{1}) = randn(NP,1); expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount',sprintf('INPUT.%s has 5 rows',name{1}));
+    I.(name{1}) = []; assert(isequal(dceCheckData(I,E0),I)); % empty: not given
+end
 I = I0; I.MissingInd = zeros(N-1,1); expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount','INPUT.MissingInd');
 I = I0; I.MissingInd = zeros(N,1); I.MissingInd(4) = 2; expectError(@() dceCheckData(I,E0),'DCE:Data:MissingInd','row 4');
 I = I0; I.Y = reshape(repmat(ch,NAlt,1),N,1); % the number of the chosen alternative in every row
@@ -68,7 +90,16 @@ I = I0; I.CT = repmat(repmat((1:NCT)',NAlt,1),NP,1); expectError(@() dceCheckDat
 I = I0; I.CT = repmat(kron([1 1 2 3]',ones(NAlt,1)),NP,1); expectError(@() dceCheckData(I,E0),'DCE:Data:TaskOrder','two choice tasks of respondent 1');
 I = I0; I.ALT = repmat([1;1;2],NCT*NP,1); expectError(@() dceCheckData(I,E0),'DCE:Data:AlternativeOrder','rows 1 to 3');
 
+% weights
+for w = {NaN,-1,Inf}
+    I = I0; I.W = ones(N,1); I.W(13) = w{1}; expectError(@() dceCheckData(I,E0),'DCE:Data:Weights','respondent 2 (row 13)');
+    I.Y(13:24) = NaN; assert(isequaln(dceCheckData(I,E0),I)); % a respondent without an answer is removed
+end
+
 %% warnings: nothing is changed
+I = I0; I.ALT = ALT; I.ALT([13 14]) = I.ALT([14 13]); % another order of the alternatives in one choice task
+[txt,Io,id] = withWarning(@() dceCheckData(I,E0));
+assert(strcmp(id,'DCE:Data:AlternativeOrder') && isequal(Io,I) && contains(txt,'INPUT.ALT in rows 13 to 15 has another order than in rows 1 to 3') && count(txt,'Warning:') == 1);
 I = I0; I.Y(1:NAlt) = 0; % a task with Y = 0 in all rows, INPUT.MissingInd not used
 [txt,Io,id] = withWarning(@() dceCheckData(I,E0));
 assert(strcmp(id,'DCE:Data:TasksWithoutChoice') && isequal(Io,I) && contains(txt,'1 of 20 choice tasks have no chosen alternative') && count(txt,'Warning:') == 1);
@@ -78,6 +109,12 @@ assert(strcmp(id,'DCE:Data:VariesWithinRespondent') && isequal(Io,I) && contains
 I = I0; I.Xc = kron((1:NP)',ones(NAlt*NCT,1)); I.Xc(2:5) = NaN; % NaN in some rows of a respondent is not a difference
 [~,~,id] = withWarning(@() dceCheckData(I,E0));
 assert(isempty(id));
+I.Xc(4:6) = 99; I.Y(4:6) = NaN; % nor is another value in rows that are not used
+[~,~,id] = withWarning(@() dceCheckData(I,E0));
+assert(isempty(id));
+I.Xc(1) = NaN; % but a first row without the value is: that is the row the models read
+[txt,~,id] = withWarning(@() dceCheckData(I,E0));
+assert(strcmp(id,'DCE:Data:VariesWithinRespondent') && contains(txt,'INPUT.Xc: 1 of 5 respondents'));
 I = I0; I.Xa(5,2) = NaN;
 [txt,Io,id] = withWarning(@() dceCheckData(I,E0));
 assert(strcmp(id,'DCE:Data:XaNotFinite') && isequaln(Io,I) && contains(txt,'row 5, column 2'));
@@ -86,16 +123,30 @@ I = I0; r = find(I.Y(4:6) == 0,1)+3; I.Xa(r,2) = NaN; I.Y(r) = NaN; % an alterna
 assert(isempty(id));
 warning('off','DCE:Data:XaNotFinite');
 I = I0; I.Xa(5,2) = NaN;
-assert(isempty(evalc('dceCheckData(I,E0)')));
+assert(isempty(evalc('dceCheckData(I,E0);')));
 warning('on','DCE:Data:XaNotFinite');
 
-%% quantities (DataCleanDCE_MDCEV, DataCleanVCE): INPUT.Y is not checked, the rest is
-I = I0; I.Y = 3*rand(N,1); I.ID = ID;
-[txt,Io] = evalc('dceCheckData(I,E0,''DataCleanDCE_MDCEV'',false)');
-assert(isequal(Io,I) && isempty(txt));
-I.ID = ID(end:-1:1); I.ID(1:2) = I.ID([13 14]);
-expectError(@() dceCheckData(I,E0,'DataCleanDCE_MDCEV',false),'DCE:Data:RespondentOrder','rows 1 to 12');
-E = E0; E.NP = 6; expectError(@() dceCheckData(I,E,'DataCleanDCE_MDCEV',false),'DCE:Data:RowCount','3*4*6 = 72');
+%% quantities (DataCleanDCE_MDCEV, DataCleanVCE)
+Iq = struct('Y',3*rand(N,1),'Xa',I0.Xa,'priceMat',ones(N,1),'I',100*ones(N,1),'ID',ID); Iq.Y(2:3:end) = 0;
+check = @(I,E) dceCheckData(I,E,'DataCleanDCE_MDCEV',false);
+[txt,Io] = evalc('check(Iq,E0)');
+assert(isequal(Io,Iq) && isempty(txt));
+I = Iq; I.Y(NAlt*NCT+(1:NAlt*NCT)) = 0; % a respondent without any quantity is left to the DataClean function, which removes such respondents
+assert(isequal(check(I,E0),I));
+I = Iq; I.MissingInd = zeros(N,1); I.MissingInd(1:NAlt*NCT) = 1; assert(isequal(check(I,E0),I));
+I = Iq; I.ID = ID(end:-1:1); I.ID(1:2) = I.ID([13 14]); expectError(@() check(I,E0),'DCE:Data:RespondentOrder','rows 1 to 12');
+E = E0; E.NP = 6; expectError(@() check(Iq,E),'DCE:Data:RowCount','3*4*6 = 72');
+for name = {'priceMat','I'}
+    expectError(@() check(rmfield(Iq,name{1}),E0),'DCE:Data:MissingField',['INPUT.',name{1},' is missing']);
+    I = Iq; I.(name{1}) = ones(NP,1); expectError(@() check(I,E0),'DCE:Data:RowCount',['INPUT.',name{1},' has 5 rows']);
+end
+I = Iq; I.ALT = ALT; assert(isequal(check(I,E0),I));
+I.ALT([13 14]) = I.ALT([14 13]); expectError(@() check(I,E0),'DCE:Data:AlternativeOrder','has another order than in rows 1 to 3'); % one profile parameter for each position
+I = Iq; I.Y(4) = -1; expectError(@() check(I,E0),'DCE:Data:YCoding','row 4 with the value -1');
+I = Iq; I.Y(4:6) = 0; expectError(@() check(I,E0),'DCE:Data:TasksWithoutChoice','choice task 2 of respondent 1 (rows 4 to 6)');
+I.Y(4:6) = NaN; expectError(@() check(I,E0),'DCE:Data:TasksWithoutChoice','1 of 20 choice tasks');
+I = Iq; I.MissingInd = zeros(N,1); I.MissingInd(4:6) = 1; expectError(@() check(I,E0),'DCE:Data:TasksWithoutChoice','marked in INPUT.MissingInd');
+I = Iq; I.Y(:) = 0; expectError(@() check(I,E0),'DCE:Data:NoObservations','nothing to estimate');
 
 %% the help texts describe the format
 names = {'DataCleanDCE','DataCleanDCE2','DataCleanDCE_MDCEV','DataCleanVCE'};
@@ -145,11 +196,17 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     I.Y(1:NAlt) = NaN;
     [txt,~,~,Eo2] = evalc('f{1}(I,E0)');
     assert(~contains(txt,'no chosen alternative') && Eo2.NObs == NP*NCT-1,'%s: a choice task with NaN in all rows.',name);
+    % rows instead of columns, with a respondent without an answer
+    I = I0; I.Y(1:NAlt*NCT) = NaN; [~,Ic,Rc] = evalc('f{1}(I,E0)');
+    I.Y = I.Y'; I.W = ones(1,N); I.MissingInd = double(isnan(I.Y)); I.ID = ID'; [~,Ir,Rr] = evalc('f{1}(I,E0)');
+    assert(isequal(Ir.Y,Ic.Y) && isequal(Rr.MNL0.LL,Rc.MNL0.LL) && isequal(Ir.ID,ID(NAlt*NCT+1:end)),'%s: rows instead of columns.',name);
 end
 for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
-    I = I0; I.Y = rand(N,1); I.ID = ID(end:-1:1); I.ID(1:2) = I.ID([10 11]);
+    I = I0; I.Y = rand(N,1); I.priceMat = ones(N,1); I.I = 100*ones(N,1); I.ID = ID(end:-1:1); I.ID(1:2) = I.ID([10 11]);
     expectError(@() quiet(f{1},I,E0),'DCE:Data:RespondentOrder','INPUT.ID');
     expectError(@() quiet(f{1},I0,rmfield(E0,'NP')),'DCE:Data:Dimensions','EstimOpt.NP');
+    expectError(@() quiet(f{1},I0,E0),'DCE:Data:MissingField','INPUT.priceMat');
+    I.ID = ID; I.Y(1:NAlt) = 0; expectError(@() quiet(f{1},I,E0),'DCE:Data:TasksWithoutChoice','do not support missing choice tasks');
 end
 
 fprintf('CHECK_DATA_TESTS_PASS (dceCheckData and 4 DataClean functions)\n');

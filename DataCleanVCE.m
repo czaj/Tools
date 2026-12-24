@@ -26,13 +26,13 @@ end
 
 EstimOpt.Rows = size(INPUT.Xa,1)/EstimOpt.NAlt;
 if EstimOpt.Rows ~= EstimOpt.NP * EstimOpt.NCT
-    error ('Dataset needs to include the same number of choice tasks and alternatives per person.')
+    error ('DCE:Data:RowCount','Dataset needs to include the same number of choice tasks and alternatives per person.')
 end
 
 for i=1:length(inputnames)
-    if size(INPUT.(inputnames{(i)}),1) ~= EstimOpt.NP*EstimOpt.NAlt*EstimOpt.NCT
+    if ~isempty(INPUT.(inputnames{(i)})) && size(INPUT.(inputnames{(i)}),1) ~= EstimOpt.NP*EstimOpt.NAlt*EstimOpt.NCT % an empty field counts as not given
         fprintf('\nWarning: INPUT.%s has incorrect length\n', inputnames{(i)})
-        error('Warning: Please check if each vector in INPUT has the same length (NAlt*NCT*NP)')
+        error('DCE:Data:RowCount','Warning: Please check if each vector in INPUT has the same length (NAlt*NCT*NP)')
     end
 end
 
@@ -85,7 +85,7 @@ if sum(MissingP) > 0 % respondents with 0 NCTs - remove from INPUT
     EstimOpt.NP = EstimOpt.NP - sum(MissingP);
     EstimOpt.Rows = size(INPUT.Xa,1)/EstimOpt.NAlt;
     if EstimOpt.Rows ~= EstimOpt.NP * EstimOpt.NCT
-        error ('Dataset needs to include the same number of choice tasks and alternatives per person.')
+        error ('DCE:Data:RowCount','Dataset needs to include the same number of choice tasks and alternatives per person.')
     end
     MissingInd_tmp = reshape(INPUT.MissingInd,EstimOpt.NAlt,EstimOpt.NCT,EstimOpt.NP);
     MissingCT = sum(MissingInd_tmp,1) == EstimOpt.NAlt;
@@ -101,7 +101,7 @@ if any(MissingCT(:)) > 0 % respondents with missing NCT - replace Xa and Y with 
     INPUT.Xa = reshape(Xa_tmp,[size(INPUT.Xa)]);
 end
 if sum(sum((nansum(Y_tmp,1) < 0) ~= MissingCT)) > 0
-    error ('Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
+    error ('DCE:Data:MissingInd','Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
 end
 % Check if there are missing alternatives (NaNs in the CT which don't
 % replace ones)
@@ -158,7 +158,7 @@ if alt_sort
 end
 
 if sum(sum((nansum(Y_tmp,1) <0) ~= MissingCT))
-    error ('Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
+    error ('DCE:Data:MissingInd','Index for rows to skip (INPUT.MissingInd) not consistent with available observations (Y) - there are choice tasks with erroneously coded response variable.')
 end
 
 EstimOpt.MissingAlt = MissingAlt;
@@ -174,7 +174,7 @@ EstimOpt.NObs = sum(INPUT.TIMES);
 
 if isfield(INPUT,'W') && ~isempty(INPUT.W)
     if any(size(INPUT.W(:)) ~= size(INPUT.Y(:)))
-        error('Incorrect size of the weights vector')
+        error('DCE:Data:RowCount','Incorrect size of the weights vector')
     else
         INPUT.W = INPUT.W(:);
         INPUT.W = INPUT.W(1:EstimOpt.NCT.*EstimOpt.NAlt:end);
