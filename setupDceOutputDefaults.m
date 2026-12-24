@@ -110,11 +110,16 @@ function sourceScript = inferSourceScript()
 sourceScript = '';
 stack = dbstack('-completenames');
 skipFiles = {'setupDceOutputDefaults.m','DataCleanDCE.m','DataCleanDCE2.m', ...
-    'DataCleanDCE_MDCEV.m','DataCleanCDM.m','CDM.m','CDM_hurdle.m','CDM_post.m','writeResultsXlsx.m','genOutput.m','genOutput_LCMXL.m'};
+    'DataCleanDCE_MDCEV.m','DataCleanCDM.m','CDM.m','CDM_hurdle.m','CDM_post.m','writeResultsXlsx.m','genOutput.m','genOutput_LCMXL.m', ...
+    'DataCleanCDM_hybrid.m','CDM_hybrid.m','CDM_hybrid_output.m', ... % the estimators: called without a script they are not the script
+    'MNL.m','MXL.m','GMXL.m','LC.m','LCMXL.m','LML.m','HMNL.m','HMXL.m','HLC.m','MIMIC.m','MDCEV.m','MMDCEV.m'};
 for i = numel(stack):-1:1
     filePath = stack(i).file;
     if isempty(filePath) || exist(filePath,'file') ~= 2
         continue
+    end
+    if strncmpi(filePath,[matlabroot filesep],numel(matlabroot)+1)
+        continue % MATLAB's own files, e.g. run.m when a script is started with run('script.m')
     end
     [~,fileName,ext] = fileparts(filePath);
     if any(strcmpi([fileName ext],skipFiles))
