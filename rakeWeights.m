@@ -63,8 +63,19 @@ function w = rakeWeights(catVars, N)
                 factor = desiredTotal / currentTotal;
                 w(idx_c) = w(idx_c) * factor;
             end
+        end
 
-            % Check convergence on this margin
+        % Check convergence on all margins after the complete sweep (right
+        % after its own adjustment a margin matches its target by
+        % construction, while the margins adjusted before it no longer do)
+        for k = 1:K
+
+            var_k    = catVars{k,1};
+            target_k = catVars{k,2};
+
+            cats = unique(var_k(~isnan(var_k)));
+            Ck   = numel(cats);
+
             for c = 1:Ck
                 catCode = cats(c);
                 idx_c   = (var_k == catCode);
