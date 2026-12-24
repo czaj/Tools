@@ -13,7 +13,7 @@ end
 
 EstimOpt.Rows = size(INPUT.Xa,1)/EstimOpt.NAlt;
 if EstimOpt.Rows ~= EstimOpt.NP * EstimOpt.NCT
-    error ('Dataset needs to include the same number of choice tasks and alternatives per person. Some can later be skipped with EstimOpt.DataComplete and EstimOpt.MissingInd')
+    error ('Dataset needs to include the same number of choice tasks and alternatives per person.')
 end
 
 for i=1:length(inputnames)
@@ -68,7 +68,7 @@ if sum(MissingP) > 0 % respondents with 0 NCTs - remove from INPUT
     EstimOpt.NP = EstimOpt.NP - sum(MissingP);
     EstimOpt.Rows = size(INPUT.Xa,1)/EstimOpt.NAlt;
     if EstimOpt.Rows ~= EstimOpt.NP * EstimOpt.NCT
-        error ('Dataset needs to include the same number of choice tasks and alternatives per person. Some can later be skipped with EstimOpt.DataComplete and EstimOpt.MissingInd.')
+        error ('Dataset needs to include the same number of choice tasks and alternatives per person.')
     end
     MissingInd_tmp = reshape(INPUT.MissingInd,EstimOpt.NAlt,EstimOpt.NCT,EstimOpt.NP);
     MissingCT = sum(MissingInd_tmp,1) == EstimOpt.NAlt;
