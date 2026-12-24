@@ -16,7 +16,7 @@ end
 
 for i=1:length(inputnames)
     if size(INPUT.(inputnames{(i)}),1) ~= EstimOpt.NP*EstimOpt.NAlt*EstimOpt.NCT
-        fprintf('\nWarning: INPUT.%s has incorrect length\n', i, inputnames{(i)})
+        fprintf('\nWarning: INPUT.%s has incorrect length\n', inputnames{(i)})
         error('Warning: Please check if each vector in INPUT has the same length (NAlt*NCT*NP)')
     end
 end
