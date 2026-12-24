@@ -2,7 +2,138 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25133482.svg)](https://doi.org/10.5281/zenodo.25133482)
 
-MATLAB utilities for choice modelling and statistical inference.
+MATLAB utilities for choice modelling and statistical inference. Tools is the shared helper library of the packages published at [github.com/czaj](https://github.com/czaj): data preparation and default options for discrete choice models, quasi-random draws, numerical derivatives, checks of the Hessian and of the simulation error, formatted output (screen and `.xlsx`), and a set of small statistical functions.
+
+## Which packages need it
+
+| Package | What it takes from Tools |
+|---|---|
+| [DCE](https://github.com/czaj/DCE) | `DataCleanDCE` and its variants, draws, Hessian and simulator diagnostics, `genOutput`, `writeResultsXlsx`, numerical derivatives, DERIVESTsuite |
+| [CDM](https://github.com/czaj/CDM) | `genOutput`, `writeResultsXlsx`, `setupDceOutputDefaults`, Hessian helpers, `numdiff`, `pv`, `dstats`, `voung_test`, `nearestSPD`, DERIVESTsuite |
+| [DistFit](https://github.com/czaj/DistFit) | `cprintf`, `rgb`, `numdiff`, `outputf`, `pv`, `CellColumnWidth`, DERIVESTsuite |
+| [BoxCox](https://github.com/czaj/BoxCox) | `cprintf`, `rgb`, `numdiff`, `outputf`, `pv`, `star_sig`, `star_sig_cell`, DERIVESTsuite |
+| [BTtools](https://github.com/czaj/BTtools) | `cprintf`, `rgb`, `outputf` |
+
+These packages do not carry their own copies of the functions, so Tools has to be on the MATLAB path whenever one of them is used. Update Tools together with the package: the packages are developed against the current Tools.
+
+## Requirements and installation
+
+- MATLAB with the Statistics and Machine Learning Toolbox and the Optimization Toolbox (tested with R2026b).
+- Nothing has to be compiled. The functions the packages call are plain MATLAB code.
+
+```matlab
+addpath(genpath('C:\path\to\Tools'))   % genpath: DERIVESTsuite and the other subfolders are needed too
+```
+
+The library is used in batch runs as well (`matlab -batch`, a remote session, a cluster job): without the MATLAB desktop the coloured messages (`cprintf`) are printed as plain text.
+
+## Functions by purpose
+
+The list covers the code written for this library. `help <function>` shows the help text of the functions that have one, for example `help pv`.
+
+### Data preparation and options of choice models
+
+| Function | Purpose |
+|---|---|
+| `DataCleanDCE` | `[INPUT,Results,EstimOpt,OptimOpt] = DataCleanDCE(INPUT,EstimOpt)`: checks the size of the data (`NAlt*NCT*NP` rows), handles missing choice tasks and alternatives (`NaN` in `INPUT.Y` or `INPUT.MissingInd`), removes respondents without any completed task, scales weights to mean 1 (kept as given with `EstimOpt.NoScalingW = 1`), fills in the defaults of `EstimOpt`, builds `OptimOpt`, runs `checkDCESeparation` and estimates the constants-only MNL (`Results.MNL0`). Needs `MNL` of the DCE package. |
+| `DataCleanDCE2` | Variant of `DataCleanDCE` that also prints descriptive statistics of the choices and the attributes (`Results.GeneralStatistics`) and draws a histogram of choice frequencies; it does not run the separation check. |
+| `DataCleanDCE_MDCEV` | The same preparation for MDCEV and MMDCEV (needs `INPUT.priceMat` and `INPUT.I`); estimates the constants-only MDCEV (`Results.MDCEV0`). Needs `MDCEV` of the DCE package. |
+| `DataCleanVCE` | As `DataCleanDCE_MDCEV`, with the weights repeated for every choice task and without the output-file defaults of `setupDceOutputDefaults`. |
+| `checkDCESeparation` | Fast checks before estimation for obvious separation or non-identification, including linear-programming tests of complete and quasi-complete separation. Switched off with `EstimOpt.CheckSeparation = 0` (the linear programs alone with `EstimOpt.CheckLinearSeparation = 0`). Result in `Results.SeparationDiagnostics`. |
+| `dceSimulationDefaults` | Defaults of the simulation settings (`Draws`, `NRep`, `HaltonSkip`, `HaltonLeap`, `HaltonShift`, `SobolLayout`, `Seed1`); values given by the user are kept. |
+| `setupDceOutputDefaults` | Finds the calling script, sets `EstimOpt.OutputDir` (default: the folder `output` next to that script, or in the current folder if no script is found) and starts the text log of the screen output (`EstimOpt.SaveTxtOutput = 0` switches the log off). |
+| `ExtendData` | Pads a data matrix so that every respondent has the same number of rows. |
+
+### Draws
+
+| Function | Purpose |
+|---|---|
+| `dceQuasiDraws` | Uniform quasi-random draws, `NRep` rows per respondent: Halton (`Draws = 3`), Halton with reverse-radix scrambling (4), Sobol (5), Sobol with Matousek-affine-Owen scrambling (6), modified Latin hypercube sampling (7). |
+
+### Derivatives, Hessian and simulator checks
+
+| Function | Purpose |
+|---|---|
+| `numdiff` | Forward or central finite-difference Jacobian, with fixed parameters skipped (`BActive`). |
+| `hessianFromGradient` | Hessian as central differences of an analytical gradient. |
+| `hessianInverse` | Inverse of a Hessian with diagnostics (rank, conditioning, method). With the third argument `true` it returns a covariance matrix only if the Hessian is numerically positive definite, otherwise `NaN` and a warning. |
+| `hessianDiagnostics`, `dceHessDiagnostics` | Quality checks of the covariance matrix of an estimate (among them the ratio of BHHH to Hessian standard errors and the smallest eigenvalue). |
+| `simDiagnostics`, `dceSimDiagnostics` | Checks whether the number of draws is sufficient for the reported estimates. |
+| `outputf` | Output function of the optimizer: prints one line per iteration and keeps the current parameters in the global `B_backup`. |
+| `direcXpnd` | Expands a vector over the free parameters to all parameters, with zeros for the fixed ones. |
+| `sdtri` | Standard deviations of random parameters from a Cholesky factor, with delta-method standard errors and p-values; optionally their correlations. |
+| `hybridLatentMoments`, `R2_hybrid`, `mdcevDemand` | Helpers of the hybrid choice models and of MDCEV demand prediction in DCE. |
+
+### Output
+
+| Function | Purpose |
+|---|---|
+| `genOutput`, `genOutput_LCMXL` | Build the results table of a model, print it and save it. |
+| `writeResultsXlsx` | Writes the results as an `.xlsx` file with the sheets Results, Script, Log, Word 2dp and Word 4dp. The default `EstimOpt.XlsxEngine = 'native'` needs no Excel and works on all platforms; `'excel'` uses Excel on Windows. |
+| `pv` | Two-sided p-values of z statistics: `pv(m,s)` or `pv([m s])`. |
+| `star_sig`, `star_sig_cell` | Significance stars: `***` p < 0.01, `**` p < 0.05, `*` p < 0.10. |
+| `distType`, `model_name`, `CellColumnWidth` | Labels of distribution and model codes and column widths for the tables. |
+
+### Statistical functions
+
+| Function | Purpose |
+|---|---|
+| `waldtestx` | Wald test of linear or nonlinear restrictions `h(b) = 0`. |
+| `voung_test` | Vuong test of two non-nested models from their individual log-likelihood contributions. |
+| `prop_test2` | Chi-square test that two samples have the same distribution over their categories; for two categories the test of equal proportions. |
+| `RatioDeltaSE` | Delta-method standard error of a ratio of coefficients (willingness to pay), also with an exponentiated cost coefficient and a log-normally distributed numerator. |
+| `RatioFiellerBounds` | Fieller 95% confidence set of the same ratios; it also reports whether the set is a bounded interval. |
+| `RatioQuantile`, `RatioDraw` | Quantile and plot of the exact distribution of a ratio of two correlated normal variables. |
+| `rakeWeights` | Raking (iterative proportional fitting) weights that match the sample to population shares on several margins. |
+| `dstats` | Table of descriptive statistics of the columns of a matrix. |
+
+### Small utilities
+
+`ReplicateRows`, `reprc` (repeat rows or columns), `matInt` (products of the columns of two matrices), `vlookup` (match rows by an identifier), `VarNorm`, `norm_var` (standardize variables), `DummyVar` (dummy coding), `ByteSize` (memory used by a variable), `playFile` (plays a sound stored in a `.mat` file).
+
+## Defaults set by `DataCleanDCE`
+
+Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE` is called: it fills in the missing ones and builds `OptimOpt` from them. A field with a misspelt name is ignored without a message. The main defaults:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Draws` | 6 | 1 pseudo-random, 2 Latin hypercube, 3 Halton, 4 scrambled Halton, 5 Sobol, 6 scrambled Sobol, 7 modified Latin hypercube |
+| `NRep` | 1024 (1000 if `Draws` is not 5 or 6) | number of draws per respondent |
+| `HaltonSkip`, `HaltonLeap` | 0 for Sobol draws (1 otherwise), 0 | skip and leap of the sequence |
+| `Seed1`, `Seed2` | 179424673, 7521436817 | seeds |
+| `NumGrad` | 0 | analytical gradient (1: numerical) |
+| `HessEstFix` | 0 | how the Hessian for the standard errors is obtained (0 to 5, see the DCE documentation) |
+| `RobustStd` | 0 | no robust (sandwich) standard errors |
+| `NSdSim` | 10000 | draws for simulating standard deviations |
+| `Display` | 1 | print results (0: silent) |
+| `ConstVarActive` | 0 | 1 if there are constraints on parameters (then `fmincon` is used) |
+| `CheckSeparation` | 1 | run `checkDCESeparation` |
+
+`OptimOpt` is an `optimoptions` object for `fminunc` (quasi-newton) with the analytical gradient, at most 10000 iterations, `outputf` as the output function and MATLAB's default tolerances (1e-6). `EstimOpt.FunctionTolerance`, `EstimOpt.StepTolerance` and `EstimOpt.OptimalityTolerance` set the tolerances one by one; `EstimOpt.eps` sets those not given. A value outside the allowed set of `Draws`, `HessEstFix`, `NumGrad`, `ApproxHess` or `RealMin` is replaced by the default without a message.
+
+## Tests
+
+```
+matlab -batch "addpath(genpath('C:\path\to\Tools')); run_tools_tests"
+```
+
+`tests/run_tools_tests.m` runs every `tests/test_*.m`, prints PASS or FAIL for each file and ends with an error (a non-zero exit code of `matlab -batch`) if one fails. `test_dataclean_options` needs the DCE package on the path as well and skips itself without it.
+
+## Code written by others
+
+| Component | Author | Used by the packages | Licence |
+|---|---|---|---|
+| `DERIVESTsuite/` | John D'Errico | `jacobianest`, `hessian` (DCE, CDM, DistFit, BoxCox) | no licence file in the folder |
+| `cprintf.m` | Yair Altman | all packages | statement in the file |
+| `rgb.m` | Kristján Jónasson | all packages | none stated in the file |
+| `nearestSPD.m` | John D'Errico (MATLAB File Exchange; the file itself names only the method of Higham) | CDM | none stated in the file |
+| `histcn.m` | Bruno Luong | not used | none stated in the file |
+| `mmx_package/` | Yuval, James Tursa | not used | `mmx_package/license.txt` |
+| `mtimesx/` | James Tursa | not used | `mtimesx/license.txt` |
+| `bubbleplot/` | The MathWorks, Inc. | not used | `bubbleplot/license.txt` |
+| `Ordered_Probit/` | Ian Gregory | not used | none stated in the files |
+
+`mmx_package` and `mtimesx` contain compiled MEX files for 64-bit Windows only; the packages do not call them.
 
 ## How to cite
 
@@ -13,3 +144,7 @@ Mikołaj Czajkowski, Mateusz Buczyński, Wiktor Budziński, Tools contributors. 
 - **Simulation diagnostics: assessing Monte Carlo error in discrete choice estimation.** Czajkowski & Budziński (2019). [Simulation error in maximum likelihood estimation of discrete choice models](https://doi.org/10.1016/j.jocm.2019.04.003).
 
 When using a bundled third-party routine, also retain the attribution supplied with that routine. For example, DERIVESTsuite includes John D’Errico’s numerical differentiation utilities.
+
+## Licence
+
+The code written for this library is licensed under CC BY 4.0 (see `LICENSE`). Files written by others remain under their authors' licences.

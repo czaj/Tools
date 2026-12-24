@@ -1,0 +1,36 @@
+# Tools: instructions for AI coding agents
+
+## What this repository is
+
+Tools is the shared MATLAB helper library of the packages at github.com/czaj. DCE, CDM, DistFit, BoxCox and BTtools call its functions and carry no copies of them, so a change here changes all of them. The README lists the functions by purpose, the defaults set by `DataCleanDCE` and the code written by others.
+
+## Running code and tests
+
+- Put Tools on the path with `addpath(genpath('<Tools>'))` (the subfolders are needed). Functions that estimate a model (`DataCleanDCE` and its variants call `MNL` or `MDCEV`) need the DCE package on the path too.
+- Run all tests in batch; the exit code is non-zero if one fails:
+
+      matlab -batch "addpath(genpath('<Tools>')); run_tools_tests"
+
+  Add `addpath(genpath('<DCE>'));` to include `tests/test_dataclean_options.m`, which otherwise skips itself.
+- After a change to a function that DCE or CDM calls, run the tests of those packages as well (`DCE/tests`, `CDM/tests`).
+- In batch runs give `EstimOpt.OutputDir` (where result files go) explicitly; `EstimOpt.SaveTxtOutput = 0` switches the text log of the screen output off; `EstimOpt.Display = 0` suppresses the printed results tables.
+- Without the MATLAB desktop `cprintf` prints plain text, so the coloured messages of the packages (most of them start with `WARNING:`) are ordinary lines of the log. MATLAB warnings (`warning(...)`) are printed as `Warning: ...`.
+
+## Conventions (do not change them)
+
+- Standard errors come from the inverse of the observed Hessian. Robust (sandwich) standard errors are off by default (`EstimOpt.RobustStd = 0` in every DataClean function) and are reported only when the user asks for them. `hessianInverse(H,label,true)` returns `NaN` with a warning instead of a covariance matrix when the Hessian is not numerically positive definite; do not replace that by a pseudo-inverse.
+- Significance stars: `***` p < 0.01, `**` p < 0.05, `*` p < 0.10 (`star_sig`, `star_sig_cell`, `starsFromP` in `writeResultsXlsx`); p-values are two-sided normal (`pv`). When you report estimates, give standard errors and stars and keep the non-significant ones.
+- Defaults, option names, output formats and file names are part of the interface that users' scripts and stored results depend on. Propose such changes to the owner; do not make them on your own.
+- Function and file names are used by the other repositories; do not rename them (this includes the historical spelling `voung_test`).
+
+## Working in the code
+
+- Options are fields of `EstimOpt`. A field with a misspelt name is ignored without a message: when you add or read an option, check the exact name in `DataCleanDCE.m` and in the model that uses it.
+- `DataCleanDCE2`, `DataCleanDCE_MDCEV` and `DataCleanVCE` are copies of `DataCleanDCE` with additions. A correction to one of them usually belongs in the others too; `tests/test_dataclean_options.m` covers all four.
+- `genOutput_LCMXL` is an older copy of `genOutput` for LCMXL; the two are not kept in step automatically.
+- Add a test in `tests/` (a function `test_<name>` that raises an error on failure and prints a line when it passes) for every corrected defect; `run_tools_tests` picks it up by its name.
+- Keep changes minimal and in the style of the file. The repository stores text files with LF line endings (`* text=auto` in `.gitattributes`) and a Windows checkout normally has CRLF; check `git diff --stat` before committing: a diff that touches every line means the line endings or the encoding were changed.
+
+## Code written by others: do not edit
+
+`DERIVESTsuite/`, `mmx_package/`, `mtimesx/`, `bubbleplot/`, `Ordered_Probit/`, `cprintf.m`, `rgb.m`, `histcn.m`, `nearestSPD.m`, `normalize2.m`. Of these the packages call only `jacobianest` and `hessian` (DERIVESTsuite), `cprintf`, `rgb` and `nearestSPD`.
