@@ -1,6 +1,6 @@
 function test_stat_helpers
 % pv, star_sig, prop_test2, rakeWeights, RatioDeltaSE, RatioFiellerBounds,
-% voung_test and waldtestx against independent computations.
+% RatioQuantile, voung_test and waldtestx against independent computations.
 
 % pv: two inputs or one two-column matrix
 m = [1.96;-1;0]; s = [1;0.5;1]; ref = 2*(1-normcdf(abs(m)./s));
@@ -69,6 +69,19 @@ for i = 1:size(cases,1)
         assert(a1 == -Inf && a4 == Inf,'RatioFiellerBounds: case %d, row %d is unbounded.',c,i);
     end
 end
+
+% RatioQuantile: with both means 0 the ratio is Cauchy with location r*s1/s2 and
+% scale s1/s2*sqrt(1-r^2); with a denominator far from zero (here 30 s.d.) the 2.5%
+% and 97.5% quantiles are the Fieller bounds and the median is m1/m2, in any units
+pr = [0.025 0.3;0.5 0.975]; q = RatioQuantile(0,0,3,2,0.5,pr);
+assert(isequal(size(q),[2 2]) && max(abs(q-(0.75+1.5*sqrt(0.75)*tan(pi*(pr-0.5)))),[],'all') < 1e-9,'RatioQuantile: Cauchy case.');
+for k = [1e-4 1 1e4]
+    [~,a2,a3] = RatioFiellerBounds(1.2*k,3,0.3*k,0.1,0.4); q = RatioQuantile(1.2*k,3,0.3*k,0.1,0.4,[0.025 0.5 0.975]);
+    assert(max(abs(q-[a2 0.4*k a3])) < 1e-9*k,'RatioQuantile: ratio in units of %g.',k);
+end
+q = RatioQuantile(1,2,0.5,0.5,0.3,[0 1 NaN]); assert(q(1) == -Inf && q(2) == Inf && isnan(q(3)));
+try, RatioQuantile(1,2,0.5,0.5,1,0.5); ok = false; catch ME, ok = strcmp(ME.identifier,'RatioQuantile:Input'); end
+assert(ok,'RatioQuantile: r = 1 must raise RatioQuantile:Input.');
 
 % voung_test: columns or rows of individual log-likelihoods
 rng(3); L1 = -1+0.3*randn(400,1); L2 = -1.05+0.3*randn(400,1); d = L1-L2;
