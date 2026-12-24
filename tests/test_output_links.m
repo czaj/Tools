@@ -102,6 +102,14 @@ O.Display = 1; O.xlsOverwrite = 0;                                        % keep
 txt = evalc(call); L = printedLines(txt);
 assert(strcmp(xf,fullfile(work,'rel out','tiny(1).xlsx')) && exist(xf,'file') == 2 && ...
     strcmp(L{end},['Results saved to: ' plainOrLink(xf)]),'%s',xf);
+% ... also when another session takes the next name at this moment (its marker folder is there): the
+% name is not shared; a marker left behind by a session that died delays the next save but does not block it
+mkdir(fullfile(work,'rel out','tiny(2).xlsx.lock'));
+t0 = tic; evalc(call); waited = toc(t0);
+assert(strcmp(xf,fullfile(work,'rel out','tiny(2).xlsx')) && exist(xf,'file') == 2 && waited > 1,'%s after %.1f s',xf,waited);
+rmdir(fullfile(work,'rel out','tiny(2).xlsx.lock'));
+d = dir(fullfile(work,'rel out')); d = d(~[d.isdir]);
+assert(all([d.bytes] > 0) && isempty(dir(fullfile(work,'rel out','*.lock'))),'A taken name was left unwritten, or a marker was left.');
 fid = fopen(fullfile(work,'a file'),'w'); fclose(fid);
 O.OutputDir = fullfile(work,'a file','below');                            % cannot be created: no error, no line
 warning('off','writeResultsXlsx:ExportFailed'); lastwarn('');
@@ -146,6 +154,15 @@ fid = fopen(e3.OutputLogFile,'a'); fprintf(fid,'OTHER SESSION\n'); fclose(fid);
 rmappdata(0,'DCEAutoDiaryFile');                                          % as if that log were not of this session
 evalc('e4 = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s3'')));'); diary off
 assert(contains(fileread(e3.OutputLogFile),'OTHER SESSION') && ~strcmp(e3.OutputLogFile,e4.OutputLogFile),'Two sessions share one log.');
+% ... nor is a name that another session is taking at this very moment (its marker folder is there)
+[~,scriptName] = fileparts(e4.SourceScript); now7 = datetime('now');
+for s = 0:3   % the names of this and the next seconds
+    mkdir(fullfile(work,'s7',[scriptName '_' char(now7 + seconds(s),'yyyyMMdd_HHmmss') '.txt.lock']));
+end
+rmappdata(0,'DCEAutoDiaryFile');
+evalc('e7 = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s7'')));'); diary off
+assert(~isempty(regexp(e7.OutputLogFile,'_\d{8}_\d{6}_2\.txt$','once')) && exist(e7.OutputLogFile,'file') == 2,'%s',e7.OutputLogFile);
+assert(isempty(dir(fullfile(work,'s2','*.lock'))) && isempty(dir(fullfile(work,'s3','*.lock'))),'A marker folder was left.');
 % a relative output folder with the name of a folder on the MATLAB path; full path of the log
 mkdir(fullfile(work,'onpath','zz_out_dir')); addpath(fullfile(work,'onpath','zz_out_dir'));
 evalc('e5 = setupDceOutputDefaults(struct(''OutputDir'',''zz_out_dir''));'); diary off

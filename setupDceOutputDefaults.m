@@ -75,10 +75,11 @@ else
     end
     logBase = [safeFileName(scriptBase) '_' char(datetime('now','Format','yyyyMMdd_HHmmss'))];
     logFile = absolutePath(fullfile(EstimOpt.OutputDir,[logBase '.txt']));
-    % A log of this name was started within the same second. The log of this
-    % session is continued; that of another MATLAB session is left alone.
+    % A log of this name may have been started within the same second. The log
+    % of this session is continued; a name taken by another MATLAB session,
+    % also one that starts at this very moment, is left alone.
     k = 1;
-    while exist(logFile,'file') == 2 && ~isAutoDiary(logFile)
+    while ~isAutoDiary(logFile) && ~reserveName(logFile) && k < 100
         k = k + 1;
         logFile = absolutePath(fullfile(EstimOpt.OutputDir,sprintf('%s_%d.txt',logBase,k)));
     end
@@ -125,6 +126,33 @@ for i = 1:numel(fallback)
 end
 warning('setupDceOutputDefaults:OutputDir', ...
     'The output folder %s cannot be created (%s). The results will be returned but not saved in files.',requested,strtrim(msg));
+end
+
+function tf = reserveName(filePath)
+% True if no file of this name exists and this session is the one that takes
+% the name; the empty file is then created. exist() alone cannot tell: two
+% sessions that start at the same moment both find the name free. mkdir creates
+% a folder for one caller only (the other is told that it exists), so a marker
+% folder next to the file decides who takes the name.
+tf = false;
+if exist(filePath,'file') == 2
+    return
+end
+marker = [filePath '.lock'];
+[made,~,id] = mkdir(marker);
+if made && ~isempty(id)
+    return % MATLAB:MKDIR:DirectoryExists: another session is taking the name now
+end
+if exist(filePath,'file') ~= 2 % not taken in the meantime
+    fid = fopen(filePath,'a');
+    if fid >= 0
+        fclose(fid);
+    end
+    tf = true; % also if the file or the marker cannot be created: starting the diary will say why
+end
+if made
+    [~,~] = rmdir(marker);
+end
 end
 
 function tf = isAutoDiary(filePath)

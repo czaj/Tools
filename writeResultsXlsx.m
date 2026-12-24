@@ -525,9 +525,22 @@ if ~isempty(rows2)
     sheets(end+1) = wordSheet('Word 4dp',makeWordResults(ResultsOut,4));
 end
 
+placeholder = '';
 if isfield(EstimOpt,'xlsOverwrite') && EstimOpt.xlsOverwrite == 0
-    fullSaveName = nextAvailableName(fullSaveName);
+    % The free name is taken at once (an empty file), not when the workbook is
+    % ready: another MATLAB session that saves at the same moment then gets the
+    % next name instead of the same one.
+    requested = fullSaveName;
+    for attempt = 1:200
+        fullSaveName = nextAvailableName(requested);
+        if reserveName(fullSaveName)
+            placeholder = fullSaveName;
+            break
+        end
+        pause(0.01);
+    end
 end
+cleanupPlaceholder = onCleanup(@() deleteIfEmpty(placeholder)); % if writing fails
 tmpFile = [tempname '.xlsx'];
 cleanupTmp = onCleanup(@() deleteIfExists(tmpFile));
 writeXlsxPackage(tmpFile,sheets);
@@ -790,5 +803,43 @@ end
 function deleteIfExists(fileName)
 if exist(fileName,'file') == 2
     delete(fileName);
+end
+end
+
+function deleteIfEmpty(fileName)
+% removes a name that was taken with reserveName but not written
+if isempty(fileName)
+    return
+end
+d = dir(fileName);
+if isscalar(d) && ~d.isdir && d.bytes == 0
+    delete(fileName);
+end
+end
+
+function tf = reserveName(filePath)
+% True if no file of this name exists and this session is the one that takes
+% the name; the empty file is then created. exist() alone cannot tell: two
+% sessions that save at the same moment both find the name free. mkdir creates
+% a folder for one caller only (the other is told that it exists), so a marker
+% folder next to the file decides who takes the name (as in setupDceOutputDefaults).
+tf = false;
+if exist(filePath,'file') == 2
+    return
+end
+marker = [filePath '.lock'];
+[made,~,id] = mkdir(marker);
+if made && ~isempty(id)
+    return % MATLAB:MKDIR:DirectoryExists: another session is taking the name now
+end
+if exist(filePath,'file') ~= 2 % not taken in the meantime
+    fid = fopen(filePath,'a');
+    if fid >= 0
+        fclose(fid);
+    end
+    tf = true; % also if the file or the marker cannot be created: writing will say why
+end
+if made
+    [~,~] = rmdir(marker);
 end
 end
