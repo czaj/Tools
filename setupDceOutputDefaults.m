@@ -1,5 +1,26 @@
 function EstimOpt = setupDceOutputDefaults(EstimOpt)
 % setupDceOutputDefaults detects the calling script and keeps one script diary.
+%
+% Called by DataCleanDCE, DataCleanDCE2, DataCleanDCE_MDCEV and the CDM data
+% functions. It fills in, unless the user has set them:
+%   SourceScript  - the file from which the estimation was started: the outermost
+%                   file on the call stack that is neither MATLAB's own (e.g. run.m)
+%                   nor one of the functions listed in inferSourceScript below.
+%                   Not set if there is none (commands typed in the Command
+%                   Window or given to matlab -batch).
+%   OutputDir     - the folder for the output files: output next to SourceScript,
+%                   or output in the current folder if there is no script. The
+%                   folder is created. If that is not possible the output goes,
+%                   with a warning, to output in the current folder or to
+%                   DCE_output in the temporary folder.
+%   OutputLogFile - full path of the text file to which the screen output is saved
+%                   (a diary): <script name>_<yyyyMMdd_HHmmss>.txt in OutputDir
+%                   ('DCE' if there is no script). A diary started by the user is
+%                   kept and used instead. EstimOpt.SaveTxtOutput = 0: no diary is
+%                   started. If the diary cannot be started a warning is issued
+%                   and the estimation goes on without it.
+% The diary stays on after the estimation, so later output of the session is
+% saved in the same file until the next call starts a new diary or diary off.
 
 if nargin < 1 || isempty(EstimOpt)
     EstimOpt = struct();

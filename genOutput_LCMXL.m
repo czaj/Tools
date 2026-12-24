@@ -1,4 +1,7 @@
-function ResultsOut = genOutput_LCMXL(EstimOpt, Results, Head, Tail, Names, Template1, Template2, Heads, ST)
+function [ResultsOut,fullSaveName,logFile] = genOutput_LCMXL(EstimOpt, Results, Head, Tail, Names, Template1, Template2, Heads, ST)
+% genOutput_LCMXL prints the results table of LCMXL and saves it as an .xlsx
+% file. The outputs, the name and the place of the file and the last lines
+% printed are those of genOutput.
 
 if ~isfield(EstimOpt,'xlsOverwrite')
     EstimOpt.xlsOverwrite = 1;
@@ -452,5 +455,8 @@ if isempty(fileBase)
 elseif length(fileBase) > 150
     fileBase = regexprep(strtrim(fileBase(1:150)),'[\. ]+$','');
 end
-writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir);
+fullSaveName = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir);
+
+% the last lines of the output say where the results are
+[fullSaveName,logFile] = printOutputLinks(fullSaveName,'',EstimOpt.Display ~= 0);
 end

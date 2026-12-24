@@ -1,4 +1,23 @@
-function [ResultsOut,fullSaveName] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST,Type,Statistics)
+function [ResultsOut,fullSaveName,logFile] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST,Type,Statistics)
+% genOutput prints the results table of an estimated model (if EstimOpt.Display
+% is not 0) and saves it as an .xlsx file (always; see writeResultsXlsx).
+%
+% Outputs:
+%   ResultsOut   - the table as a cell array (stored by the models in Results.R_out)
+%   fullSaveName - full path of the .xlsx file that was written, '' if writing
+%                  failed (Results.OutputFile)
+%   logFile      - full path of the text file to which the screen output is
+%                  being saved (the active diary, see setupDceOutputDefaults),
+%                  '' if it is not being saved (Results.OutputLog)
+%
+% The file goes to EstimOpt.OutputDir (the current folder if not set) and is
+% named EstimOpt.OutputFilePrefix if given, otherwise
+% <model name>_results_<EstimOpt.ProjectName>, or <model name>_results without
+% a project name. EstimOpt.xlsOverwrite = 0 keeps an existing file and adds
+% (1), (2), ... to the new name; by default the file is replaced.
+% If EstimOpt.Display is not 0 the last lines printed are (see printOutputLinks)
+%   Results saved to: <fullSaveName>
+%   Screen output saved to: <logFile>
 
 if nargin < 10
     Type = 0;
@@ -573,6 +592,9 @@ end
 
 fileBase = safeExcelFileBase(fileBase);
 fullSaveName = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir);
+
+% the last lines of the output say where the results are
+[fullSaveName,logFile] = printOutputLinks(fullSaveName,'',EstimOpt.Display ~= 0);
 
 end
 
