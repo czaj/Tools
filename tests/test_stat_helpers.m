@@ -1,0 +1,88 @@
+function test_stat_helpers
+% pv, star_sig, prop_test2, rakeWeights, RatioDeltaSE, RatioFiellerBounds,
+% voung_test and waldtestx against independent computations.
+
+% pv: two inputs or one two-column matrix
+m = [1.96;-1;0]; s = [1;0.5;1]; ref = 2*(1-normcdf(abs(m)./s));
+assert(isequal(pv(m,s),ref) && isequal(pv([m s]),ref));
+try, pv(m); ok = false; catch ME, ok = contains(ME.message,'Input must include'); end
+assert(ok,'pv: one column must raise the documented error.');
+p = pv([1;2],[sqrt(-1);0.5]); assert(isnan(p(1)) && abs(p(2)-2*(1-normcdf(4))) < 1e-15);
+
+% stars: *** p < 0.01, ** p < 0.05, * p < 0.10
+P = [0.005;0.03;0.07;0.2;NaN];
+assert(isequal(star_sig_cell(P),{'***';'** ';'*  ';'   ';'   '}) && isequal(strtrim(cellstr(star_sig(P))),strtrim(star_sig_cell(P))));
+
+% prop_test2: Pearson chi-square test of homogeneity of the 2 x k table
+rng(1); X1 = randi(3,200,1); X2 = [randi(3,150,1);3*ones(40,1)];
+[~,chi2ref,pref] = crosstab([ones(200,1);2*ones(190,1)],[X1;X2]);
+[h,p,chi2,df] = prop_test2(X1,X2);
+assert(isscalar(chi2) && abs(chi2-chi2ref) < 1e-10 && abs(p-pref) < 1e-12 && df == 2 && h == 1);
+[~,p,chi2] = prop_test2(X1',X2'); assert(abs(chi2-chi2ref) < 1e-10 && abs(p-pref) < 1e-12);
+Y1 = double(rand(300,1) < 0.30); Y2 = double(rand(260,1) < 0.42);
+pp = (sum(Y1)+sum(Y2))/560; z = (mean(Y1)-mean(Y2))/sqrt(pp*(1-pp)*(1/300+1/260));
+[~,p,chi2,df] = prop_test2(Y1,Y2); assert(abs(chi2-z^2) < 1e-10 && abs(p-2*normcdf(-abs(z))) < 1e-12 && df == 1);
+O = [sum(Y1==0) sum(Y2==0);sum(Y1==1) sum(Y2==1)]; Ex = sum(O,2)*sum(O,1)/560;
+[~,~,chi2] = prop_test2(Y1,Y2,true); assert(abs(chi2-sum((abs(O(:)-Ex(:))-0.5).^2./Ex(:))) < 1e-10);
+
+% rakeWeights: every margin matches its target, not only the last one
+rng(2); N = 500; v = cell(1,3);
+v{1} = randi(3,N,1); v{2} = double(rand(N,1) < 0.15+0.2*v{1})+1; v{3} = double(rand(N,1) < 0.3+0.2*(v{2}-1))+1;
+t = {[0.5;0.3;0.2],[0.35;0.65],[0.6;0.4]};
+[~,w] = evalc('rakeWeights({v{1},t{1};v{2},t{2};v{3},t{3}},N)');
+assert(abs(mean(w)-1) < 1e-12 && all(w > 0));
+for k = 1:3, assert(max(abs(accumarray(v{k},w)/N-t{k})) < 1e-5,'rakeWeights: margin %d does not match.',k); end
+[~,w] = evalc('rakeWeights({v{1},t{1}},N)'); assert(max(abs(accumarray(v{1},w)/N-t{1})) < 1e-12);
+
+% RatioDeltaSE and RatioFiellerBounds: numerator N(B), denominator D(B)
+num = {@(b) b(1),@(b) b(1),@(b) exp(b(1)),@(b) exp(b(1)+b(2)^2/2),@(b) exp(b(1)+b(2)^2/2)};
+den = {@(b) b(2),@(b) exp(b(2)),@(b) exp(b(2)),@(b) b(3),@(b) exp(b(3))};
+V2 = [0.09 0.01;0.01 0.04]; V3 = [0.04 0.015 0.006;0.015 0.09 -0.012;0.006 -0.012 0.0225];
+V3a = V3; V3a(3,3) = 1; V3b = V3; V3b(3,3) = 0.04;
+cases = {0,[1.2;-0.9],V2; 0,[1.2;-0.1],V2; 1,[1.2;0.3],V2; 2,[0.2;0.3],V2; ...
+    3,[0.8;0.6;-1.5],V3; 3,[0.8;-0.6;-1.5],V3; 3,[0.8;0.6;-5],V3a; 3,[0.8;0.6;-0.1],V3b; ...
+    4,[0.8;0.6;0.4],V3; 4,[0.8;-0.6;0.4],V3};
+z = norminv(0.975);
+for i = 1:size(cases,1)
+    c = cases{i,1}; b = cases{i,2}; V = cases{i,3};
+    Nf = num{c+1}; Df = den{c+1}; gN = gradient_(Nf,b); gD = gradient_(Df,b);
+    % delta method for N/D
+    g = gN/Df(b)-Nf(b)*gD/Df(b)^2; se = sqrt(g'*V*g);
+    assert(abs(RatioDeltaSE(b,V,c)-se) < 1e-7*se,'RatioDeltaSE: case %d, row %d.',c,i);
+    % Fieller: {rho: (N-rho*D)^2 <= z^2*Var(N-rho*D)} = {qa*rho^2+qb*rho+qc <= 0}
+    qa = Df(b)^2-z^2*(gD'*V*gD); qb = -2*(Nf(b)*Df(b)-z^2*(gN'*V*gD)); qc = Nf(b)^2-z^2*(gN'*V*gN);
+    r = sort((-qb+[-1 1]*sqrt(qb^2-4*qa*qc))/(2*qa));
+    if c < 3
+        [a1,a2,a3,a4] = RatioFiellerBounds(b(1),b(2),sqrt(V(1,1)),sqrt(V(2,2)),V(1,2)/sqrt(V(1,1)*V(2,2)),c);
+    else
+        [a1,a2,a3,a4] = RatioFiellerBounds(b,V,c);
+    end
+    assert(isreal(r) && all(abs([a2 a3]-r) < 1e-6*max(1,abs(r))),'RatioFiellerBounds: roots, case %d, row %d.',c,i);
+    if qa > 0 % bounded interval [a2,a3]
+        assert(isnan(a1) && isnan(a4),'RatioFiellerBounds: case %d, row %d is bounded.',c,i);
+    else % (-Inf,a2] and [a3,Inf)
+        assert(a1 == -Inf && a4 == Inf,'RatioFiellerBounds: case %d, row %d is unbounded.',c,i);
+    end
+end
+
+% voung_test: columns or rows of individual log-likelihoods
+rng(3); L1 = -1+0.3*randn(400,1); L2 = -1.05+0.3*randn(400,1); d = L1-L2;
+ref = (sum(d)-(5-3)/2*log(400))/(sqrt(400)*std(d));
+[~,T] = evalc('voung_test(L1,L2,5,3)'); assert(abs(T(1)-ref) < 1e-12 && abs(T(2)-2*normcdf(-abs(ref))) < 1e-12);
+[~,T] = evalc('voung_test(L1'',L2'',5,3)'); assert(numel(T) == 2 && abs(T(1)-ref) < 1e-12);
+
+% waldtestx: linear restrictions, hess is the inverse of the covariance matrix
+Vb = [0.04 0.01 0;0.01 0.09 0.02;0 0.02 0.16]; bh = [1;2.4;3.5]; R = [1 -1 0;0 0 1]; hh = R*bh-[0;3];
+[W,p,dF] = waldtestx(@(b) [b(1)-b(2);b(3)-3],bh,inv(Vb));
+assert(abs(W-hh'*((R*Vb*R')\hh)) < 1e-8 && abs(p-(1-chi2cdf(W,2))) < 1e-12 && dF == 2);
+
+fprintf('STAT_HELPERS_TESTS_PASS\n');
+end
+
+function g = gradient_(f,b)
+g = zeros(numel(b),1);
+for k = 1:numel(b)
+    h = 1e-6*max(1,abs(b(k))); bp = b; bm = b; bp(k) = bp(k)+h; bm(k) = bm(k)-h;
+    g(k) = (f(bp)-f(bm))/(2*h);
+end
+end
