@@ -73,9 +73,11 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt)
 %   is a table or a cell array, when Y has values other than 0, 1 and NaN,
 %   when a choice task has more than one chosen alternative, when a weight
 %   is NaN or negative, or when ID, CT or ALT do not agree with the order of
-%   the rows. checkDCESeparation (Results.SeparationDiagnostics) prints a
-%   WARNING when parameters are not identified, for example with a constant
-%   for every alternative, or when the choices are separated.
+%   the rows. It warns about data that are allowed but usually a mistake
+%   ("help dceCheckData" lists them). checkDCESeparation
+%   (Results.SeparationDiagnostics) prints a WARNING when parameters are not
+%   identified, for example with a constant for every alternative, or when
+%   the choices are separated.
 %   dceCheckOptions warns about fields of EstimOpt and INPUT that no
 %   function reads and that are similar to a known name
 %   (DCE:UnknownOption, usually a misspelt option), and lists other

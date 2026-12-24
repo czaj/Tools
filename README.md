@@ -40,7 +40,7 @@ The list covers the code written for this library. `help <function>` shows the h
 | `DataCleanDCE_MDCEV` | The same preparation for MDCEV and MMDCEV (needs `INPUT.priceMat` and `INPUT.I`); estimates the constants-only MDCEV (`Results.MDCEV0`). Needs `MDCEV` of the DCE package. |
 | `DataCleanVCE` | As `DataCleanDCE_MDCEV`, with the weights repeated for every choice task and without the output-file defaults of `setupDceOutputDefaults`. |
 | `checkDCESeparation` | Fast checks before estimation for obvious separation or non-identification: parameters that are not identified because the differences between the alternatives are linearly dependent (a constant for every alternative, dummies for all levels of an attribute, a variable that is the same for all alternatives), and linear-programming tests of complete and quasi-complete separation. Switched off with `EstimOpt.CheckSeparation = 0` (the linear programs alone with `EstimOpt.CheckLinearSeparation = 0`). Result in `Results.SeparationDiagnostics`. |
-| `dceCheckData` | Called by the DataClean functions before anything else: stops with an error (`DCE:Data:...`) when the data cannot have the format described below, and warns about three things that are allowed but usually a mistake. |
+| `dceCheckData` | Called by the DataClean functions before anything else: stops with an error (`DCE:Data:...`) when the data cannot have the format described below, and warns about things that are allowed but usually a mistake (table there). |
 | `dceCheckOptions` | Called by the DataClean functions: one warning (`DCE:UnknownOption`) that lists the fields of `EstimOpt` and `INPUT` which no function reads and which are similar to a known name, each with that name. Other unknown fields, usually the script's own, are listed in a line of text ("Fields that no function of the package reads: ..."). It changes nothing and never stops an estimation; it also returns the names. Fields that the packages use themselves are never reported: a name that is not in `dceOptionNames` is looked up in the sources first. |
 | `dceCleanOptions` | Called by the DataClean functions: takes out empty option values and values of the wrong type (a text or a vector where a number is needed), so that the default applies. |
 | `dceOptionNames` | The field names of `EstimOpt`, `INPUT` and `OptimOpt` that the Tools, DCE and CDM code reads or sets (generated from the sources by `tests/updateOptionNames.m`). |
@@ -75,8 +75,9 @@ The list covers the code written for this library. `help <function>` shows the h
 
 | Function | Purpose |
 |---|---|
-| `genOutput`, `genOutput_LCMXL` | Build the results table of a model, print it and save it. |
+| `genOutput`, `genOutput_LCMXL` | Build the results table of a model, print it and save it; the second and the third output are the full paths of the results file and of the log. |
 | `writeResultsXlsx` | Writes the results as an `.xlsx` file with the sheets Results, Script, Log, Word 2dp and Word 4dp. The default `EstimOpt.XlsxEngine = 'native'` needs no Excel and works on all platforms; `'excel'` uses Excel on Windows. |
+| `printOutputLinks` | Prints the last lines of an estimation, which say where the results are (see "Results file and log"). |
 | `pv` | Two-sided p-values of z statistics: `pv(m,s)` or `pv([m s])`. |
 | `star_sig`, `star_sig_cell` | Significance stars: `***` p < 0.01, `**` p < 0.05, `*` p < 0.10. |
 | `distType`, `model_name`, `CellColumnWidth` | Labels of distribution and model codes and column widths for the tables. |
@@ -97,6 +98,19 @@ The list covers the code written for this library. `help <function>` shows the h
 ### Small utilities
 
 `ReplicateRows`, `reprc` (repeat rows or columns), `matInt` (products of the columns of two matrices), `vlookup` (match rows by an identifier), `VarNorm`, `norm_var` (standardize variables), `DummyVar` (dummy coding), `ByteSize` (memory used by a variable), `playFile` (plays a sound stored in a `.mat` file).
+
+## Results file and log
+
+With `EstimOpt.Display` other than 0 the last lines that an estimation prints are
+
+```
+Results saved to: C:\full\path\output\MNL_results_demo.xlsx
+Screen output saved to: C:\full\path\output\myscript_20261224_141500.txt
+```
+
+each with the full path and nothing after it; the second line is there only while the screen output is being saved. In the MATLAB desktop on Windows the paths are links that open the files, everywhere else plain text. The estimators of DCE and CDM return the same paths in `Results.OutputFile` (`''` if the file could not be written, which gives a warning and does not stop the estimation) and `Results.OutputLog` (`''` without a log). With `EstimOpt.Display = 0` they print no table and write no results file, and do not return the two fields.
+
+The files go to `EstimOpt.OutputDir`, by default the folder `output` next to the script that was started. The results file is `<model>_results_<EstimOpt.ProjectName>.xlsx`, or `EstimOpt.OutputFilePrefix` when that is set. An existing file of the same name is replaced; with `EstimOpt.xlsOverwrite = 0` it is kept and `(1)`, `(2)`, ... is added to the new name. The log is a MATLAB diary, `<script>_<date>_<time>.txt`, started by the DataClean function (`setupDceOutputDefaults`); `EstimOpt.OutputLogFile` names it, `EstimOpt.SaveTxtOutput = 0` switches it off, and a diary that is already on is used instead.
 
 ## Format of the data
 

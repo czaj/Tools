@@ -13,8 +13,14 @@ Tools is the shared MATLAB helper library of the packages at github.com/czaj. DC
 
   Add `addpath(genpath('<DCE>')); addpath('<CDM>');` to include the tests of the DataClean functions and the full comparison of the option names; without them these parts skip themselves.
 - After a change to a function that DCE or CDM calls, run the tests of those packages as well (`DCE/tests`, `CDM/tests`).
-- In batch runs give `EstimOpt.OutputDir` (where result files go) explicitly; `EstimOpt.SaveTxtOutput = 0` switches the text log of the screen output off; `EstimOpt.Display = 0` suppresses the printed results tables.
+- In batch runs give `EstimOpt.OutputDir` (where result files go) explicitly; `EstimOpt.SaveTxtOutput = 0` switches the text log of the screen output off; `EstimOpt.Display = 0` suppresses the printed results tables and with them the results file.
 - Without the MATLAB desktop `cprintf` prints plain text, so the coloured messages of the packages (most of them start with `WARNING:`) are ordinary lines of the log. MATLAB warnings (`warning(...)`) are printed as `Warning: ...`.
+
+## Results of an estimation
+
+After you estimate a model for the user, always tell the user where the results are: give a link to the results file (the path on the line `Results saved to:` at the end of the output, also in `Results.OutputFile`) and, when the user may want the full screen output, to the log (`Screen output saved to:`, `Results.OutputLog`). Quote estimates from that file or from the returned struct, with standard errors and significance stars (*** p<0.01, ** p<0.05, * p<0.10).
+
+The two lines are printed by `printOutputLinks`, which `genOutput` calls last (README, "Results file and log"). A new function that writes a results file ends with the same call, stores the two paths in `Results.OutputFile` and `Results.OutputLog`, and prints nothing after them. The labels are read by programs: do not change them.
 
 ## Conventions (do not change them)
 
