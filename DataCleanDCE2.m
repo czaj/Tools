@@ -484,6 +484,14 @@ Results.MNL0 = MNL(INPUT_0,[],EstimOpt_0,OptimOpt_0);
 
 
 
+% the tables below are displayed with 2 decimals; the caller's display
+% format is restored when the function ends
+try
+    format_old = format; % R2021a or later
+catch
+    format_old = get(0,'Format');
+end
+restore_format = onCleanup(@() format(format_old));
 format bank
 
 % ------------------------------------------------------------
@@ -590,7 +598,7 @@ mask_sel_rows = (INPUT.Y == 1);                                             % ro
 
 % ---- Variable names (safe & valid) ----
 K = size(INPUT.Xa,2);
-if isempty(EstimOpt.NamesA)
+if ~isfield(EstimOpt,'NamesA') || isempty(EstimOpt.NamesA)
     varNames = arrayfun(@(i) sprintf('X%d',i), 1:K, 'UniformOutput', false);
 else
     tmpNames = EstimOpt.NamesA;
