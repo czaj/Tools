@@ -5,7 +5,7 @@ function Y = RatioQuantile(m1,m2,s1,s2,r,cen)
 %
 % s1 > 0 and s2 > 0 are the standard deviations, abs(r) < 1 the correlation.
 % cen is a probability or an array of probabilities; Y has the same size
-% (-Inf for cen <= 0, Inf for cen >= 1, NaN for NaN).
+% (-Inf for cen <= 0, Inf for cen >= 1, NaN for NaN; all NaN when m1 or m2 is).
 
 % The quantile is the root of the distribution function of the ratio
 % (Hinkley 1969), which is a sum of two bivariate normal probabilities
@@ -71,6 +71,10 @@ function Y = RatioQuantile(m1,m2,s1,s2,r,cen)
 
 if ~(s1 > 0 && s2 > 0 && abs(r) < 1)
     error('RatioQuantile:Input','RatioQuantile needs s1 > 0, s2 > 0 and abs(r) < 1.')
+end
+if isnan(m1) || isnan(m2)
+    Y = NaN(size(cen));
+    return
 end
 
 % The root is searched in units of s1/s2, from m1/m2 (from r*s1/s2 when the

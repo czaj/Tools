@@ -83,6 +83,18 @@ q = RatioQuantile(1,2,0.5,0.5,0.3,[0 1 NaN]); assert(q(1) == -Inf && q(2) == Inf
 try, RatioQuantile(1,2,0.5,0.5,1,0.5); ok = false; catch ME, ok = strcmp(ME.identifier,'RatioQuantile:Input'); end
 assert(ok,'RatioQuantile: r = 1 must raise RatioQuantile:Input.');
 
+% a NaN among the inputs, such as a standard error that is not available: the result is not defined
+bad = {{1.2,0.9,0.3,NaN,0},{1.2,NaN,0.3,0.2,0},{1.2,0.1,NaN,0.2,0},{NaN,0.1,0.3,0.2,0},{1.2,0.1,0.3,0.2,NaN},{1.2,0.9,0.3,NaN,0,1},{1.2,0.9,0.3,NaN,0,2}, ...
+    {[0.8;0.6;-1.5],diag([0.04 0.09 NaN])},{[0.8;0.6;0.4],diag([0.04 0.09 NaN]),4}};
+for i = 1:numel(bad)
+    [a1,a2,a3,a4] = RatioFiellerBounds(bad{i}{:});
+    assert(all(isnan([a1 a2 a3 a4])),'RatioFiellerBounds: input %d with NaN gives [%g %g %g %g].',i,a1,a2,a3,a4);
+end
+[a1,a2,a3,a4] = RatioFiellerBounds(0.2,0.1,0.3,0.2,0); assert(isequaln([a1 a2 a3 a4],[-Inf NaN NaN Inf]),'RatioFiellerBounds: the whole real line.');
+for b = [1 NaN NaN;NaN 0.1 NaN]
+    q = RatioQuantile(b(1),b(2),0.5,0.4,0.3,[0.025;0.975]); assert(isequal(size(q),[2 1]) && all(isnan(q)),'RatioQuantile: means %g and %g.',b(1),b(2));
+end
+
 % voung_test: columns or rows of individual log-likelihoods
 rng(3); L1 = -1+0.3*randn(400,1); L2 = -1.05+0.3*randn(400,1); d = L1-L2;
 ref = (sum(d)-(5-3)/2*log(400))/(sqrt(400)*std(d));

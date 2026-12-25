@@ -22,7 +22,8 @@ function [a1,a2,a3,a4] = RatioFiellerBounds(B,VARB,varargin)
 % real roots). a1 = a4 = NaN: the 95% confidence set is the interval [a2,a3].
 % a1 = -Inf, a4 = Inf: the set is unbounded (the cost term is not
 % significantly different from zero): (-Inf,a2] and [a3,Inf), or the whole
-% real line if a2 and a3 are NaN.
+% real line if a2 and a3 are NaN. All four NaN: not defined, because a
+% coefficient, a standard error or the correlation is NaN.
 
 
 if nargin > 3 % case 0-2
@@ -146,7 +147,10 @@ end
 a2 = q025f;
 a3 = q975f;
 
-if Fposit < 0 % confidence set is bounded
+if isnan(Fposit) || (isreal(q025f_tmp) && isnan(q025f_tmp)) % an input is NaN: not defined
+    a1 = NaN;
+    a4 = NaN;
+elseif Fposit < 0 % confidence set is bounded
     a1 = NaN;
     a4 = NaN;
 else % confidence set is unbounded
