@@ -543,12 +543,7 @@ format bank
 % CT validity from Y: a CT is valid if exactly one alt was chosen
 % ------------------------------------------------------------
 Y3 = reshape(INPUT.Y, EstimOpt.NAlt, EstimOpt.NCT, EstimOpt.NP);            % [NAlt x NCT x NP]
-if (EstimOpt.NCT>1)    
-    valid_ct = squeeze(nansum(Y3,1) == 1);                                  % [NCT x NP] true if CT has a recorded choice
-else
-    Y3_size = size(Y3);
-    valid_ct = reshape(nansum(Y3,1) == 1,[Y3_size(2:end) 1]);
-end
+valid_ct = reshape(nansum(Y3,1) == 1,[EstimOpt.NCT,EstimOpt.NP]);           % [NCT x NP] true if CT has a recorded choice
 
 NCT_per_person = sum(valid_ct,1)';                                          % [NP x 1] integer #CT faced
 
@@ -574,11 +569,7 @@ end
 % (what you asked for: counts of RESPONDENTS, not CTs)
 % ------------------------------------------------------------
 
-if (EstimOpt.NCT>1)    
-    alts_per_ct = squeeze(sum(~isnan(Y3),1));                               % [NCT x NP], #available alts per CT                                    % [NCT x NP] true if CT has a recorded choice
-else
-    alts_per_ct = reshape(sum(~isnan(Y3)),[Y3_size(2:end) 1]);
-end
+alts_per_ct = reshape(sum(~isnan(Y3),1),[EstimOpt.NCT,EstimOpt.NP]);        % [NCT x NP], #available alts per CT
 
 alts_per_ct(~valid_ct) = NaN;                                               % ignore invalid CTs
 
@@ -603,7 +594,7 @@ end
 % ------------------------------------------------------------
 alt_aux = alt_id .* INPUT.Y;                                                   % chosen alt id, 0 if not chosen, NaN if unavailable
 A   = reshape(alt_aux, EstimOpt.NAlt, EstimOpt.NCT, EstimOpt.NP);
-Ch  = squeeze(nansum(A,1));                                                    % [NCT x NP], chosen alt id per CT (0 if invalid CT)
+Ch  = reshape(nansum(A,1),[EstimOpt.NCT,EstimOpt.NP]);                         % [NCT x NP], chosen alt id per CT (0 if invalid CT)
 
 % ------------------------------------------------------------
 % "Always choosing alternative i" (vs each person's observed #CTs)
@@ -612,7 +603,7 @@ eqMat = false(EstimOpt.NCT, EstimOpt.NP, EstimOpt.NAlt);
 for a = 1:EstimOpt.NAlt
     eqMat(:,:,a) = (Ch == a);
 end
-cntPerPers      = squeeze(sum(eqMat,1));                                    % [NP x NAlt]
+cntPerPers      = reshape(sum(eqMat,1),[EstimOpt.NP,EstimOpt.NAlt]);        % [NP x NAlt]
 alwaysMask      = (cntPerPers == NCT_per_person);                           % implicit expansion
 always_choosing = sum(alwaysMask, 1);                                       % 1 x NAlt
 
@@ -646,10 +637,9 @@ K = size(INPUT.Xa,2);
 if ~isfield(EstimOpt,'NamesA') || isempty(EstimOpt.NamesA) || numel(string(EstimOpt.NamesA)) ~= K
     varNames = arrayfun(@(i) sprintf('X%d',i), 1:K, 'UniformOutput', false);
 else
-    tmpNames = EstimOpt.NamesA;
-    if isstring(tmpNames), tmpNames = cellstr(tmpNames); end
+    tmpNames = cellstr(string(EstimOpt.NamesA));                            % also from numbers
     varNames = cellstr(matlab.lang.makeValidName(tmpNames));                % enforce valid table var names
-    varNames = matlab.lang.makeUniqueStrings(varNames,{'Y'});               % no two columns with one name; Y is added below
+    varNames = matlab.lang.makeUniqueStrings(varNames,{'Y','Row','Variables','Properties','RowNames','VariableNames'}); % no two columns with one name; Y is added below, a table cannot have the others
 end
 
 rowNames = {'mean','median','quantile 0.25','quantile 0.75','std','min','max','mode','NaN (%)'};
@@ -840,7 +830,16 @@ Y3_percent = valid_ct3_sum./NCT_per_person_repeated;                        % pe
 % straightlining_CT.("Respondent") = nb_of_respondent;
 
 % histogram
-figure % a new one: the current figure of the user is left alone
+fig = get(groot,'CurrentFigure');
+if ~isempty(fig) && ~isempty(fig.Children) && ~strcmp(fig.Tag,'DataCleanDCE2') % the current figure has something of the user in it: it is left alone
+    fig = findall(groot,'Type','figure','Tag','DataCleanDCE2'); % the figure of an earlier call is drawn again: repeated calls do not leave a figure each
+end
+if isempty(fig), fig = figure; end
+fig = fig(1);
+again = strcmp(fig.Tag,'DataCleanDCE2');
+if again, clf(fig), end
+fig.Tag = 'DataCleanDCE2';
+set(groot,'CurrentFigure',fig);
 tcl = tiledlayout(1,EstimOpt.NAlt);
 
 for i = 1:EstimOpt.NAlt
@@ -866,8 +865,9 @@ end
 
 sgtitle('Histogram showing how often respondents selected subsequent alternatives ');
 
-fig = gcf;
-fig.Position(3) = fig.Position(3) + 5000;
+if ~again
+    fig.Position(3) = fig.Position(3) + 5000;
+end
 subplot_legend = legend(['number of' sprintf('\n') 'respondents'], 'mean', 'median', 'mode');
 subplot_legend.Position(1) = 0.05;
 subplot_legend.Position(2) = 0.7;

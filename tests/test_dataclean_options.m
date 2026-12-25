@@ -58,12 +58,17 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
 end
 % DataCleanDCE2: names of the attributes that cannot be the names of table columns; the figure of the user is left alone
 mine = figure('Visible','off'); ax = axes('Parent',mine);
-for names = {{'Cost (EUR)';'Cost [EUR]'},{'Y';'cost'},{'only one name'}}
+for names = {{'Cost (EUR)';'Cost [EUR]'},{'Y';'cost'},{'only one name'},{"quality","cost"},{'Properties','Row'},['a ';'bc']}
     En = E0; En.NamesA = names{1};
     [~,~,R] = evalc('DataCleanDCE2(I,En)');
-    assert(width(R.GeneralStatistics.tableStatistics_all) == 3 && abs(R.GeneralStatistics.tableStatistics_all{'mean',1}-mean(I.Xa(:,1))) < 1e-12,'DataCleanDCE2: names of the attributes %s.',strjoin(names{1}',', '));
+    assert(width(R.GeneralStatistics.tableStatistics_all) == 3 && abs(R.GeneralStatistics.tableStatistics_all{'mean',1}-mean(I.Xa(:,1))) < 1e-12,'DataCleanDCE2: names of the attributes %s.',strjoin(string(names{1}),', '));
 end
 assert(isvalid(ax),'DataCleanDCE2 replaced the content of the current figure.');
+for nct = [NCT 1] % a single respondent
+    K = I; K.Y(NAlt*nct+1:end) = NaN; E1 = E0; E1.NCT = nct; E1.NP = NP*NCT/nct; [~,~,R] = evalc('DataCleanDCE2(K,E1)'); G = R.GeneralStatistics; ch1 = ch(1:nct);
+    assert(isequal(G.num_choices,sum(ch1' == 1:NAlt,1)) && isequal(G.always_choosing,double(all(ch1' == 1:NAlt,1))) && isequal(G.facingCT,double(1:nct == nct)) && isequal(G.facingAlt,double(1:NAlt == NAlt)),'DataCleanDCE2: one respondent with %d choice tasks.',nct);
+end
+assert(isequal(sort(get(setdiff(findall(0,'Type','figure'),figs),'Tag')),{'';'DataCleanDCE2'}),'Three calls of DataCleanDCE2 left more than one figure.');
 K = I; K.MissingInd = zeros(n,1); K.MissingInd(1:NAlt) = 1; % one task marked as missing
 [~,K,~,Eo] = evalc('DataCleanDCE(K,E0)');
 assert(Eo.NObs == NP*NCT-1 && K.TIMES(1) == NCT-1 && all(isnan(K.Y(1:NAlt))),'DataCleanDCE: a task marked in INPUT.MissingInd.');
