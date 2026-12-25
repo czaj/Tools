@@ -1,7 +1,8 @@
 function test_output_links
 % The place of the output files and how it is reported: printOutputLinks, the
 % saving block of genOutput, writeResultsXlsx and setupDceOutputDefaults.
-% Fast, self-contained; works in batch mode and in the desktop.
+% Fast, self-contained; works in batch mode and in the desktop. The part about
+% the messages of the DataClean functions needs DCE and is skipped without it.
 here = pwd;
 work = tempname; mkdir(work);
 hadDiary = strcmpi(get(0,'Diary'),'on'); oldDiary = get(0,'DiaryFile');
@@ -187,7 +188,45 @@ evalc('eu = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s8''),''
 evalc('eu = setupDceOutputDefaults(eu);'); fprintf('NAMED TWO\n'); diary off
 txt = fileread(named);
 assert(strcmp(eu.OutputLogFile,named) && ~contains(txt,'NAMED ONE') && contains(txt,'NAMED TWO'),'A log named by the user must be replaced.');
+% SaveTxtOutput = 0 closes a log that this function started, also when the options of that log are used again
+for given = {struct('OutputDir',fullfile(work,'s9')),struct('OutputDir',fullfile(work,'s9'),'OutputLogFile',fullfile(work,'s9','named.txt'))}
+    evalc('ea = setupDceOutputDefaults(given{1});'); fprintf('TEXT BEFORE\n'); assert(strcmpi(get(0,'Diary'),'on'));
+    ea.SaveTxtOutput = 0; evalc('eb = setupDceOutputDefaults(ea);'); on = get(0,'Diary'); diary off
+    assert(strcmpi(on,'off') && contains(fileread(ea.OutputLogFile),'TEXT BEFORE'),'SaveTxtOutput = 0 left the log on.');
+end
+% ... but not the diary of the user
+diary(ud); evalc('ea = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s9'')));'); ea.SaveTxtOutput = 0; evalc('eb = setupDceOutputDefaults(ea);');
+on = get(0,'Diary'); now9 = get(0,'DiaryFile'); diary off
+assert(strcmpi(on,'on') && strcmpi(now9,ud) && strcmpi(eb.OutputLogFile,ud),'SaveTxtOutput = 0 closed the diary of the user.');
 fprintf('test_output_links: setupDceOutputDefaults passed.\n');
+
+%% the DataClean functions: the messages of all checks are in the log of the data set they belong to
+if exist('MNL','file') ~= 2 || exist('MDCEV','file') ~= 2
+    fprintf('test_output_links: DataClean functions skipped, DCE is not on the path.\n');
+    return
+end
+figs = findall(0,'Type','figure'); fmt = format; tidy = onCleanup(@() closeNew(figs,fmt)); %#ok<NASGU>
+rng(4); NP = 30; n = NP*2*3; Y = zeros(3,NP*2); Y(sub2ind(size(Y),randi(3,1,NP*2),1:NP*2)) = 1; Y(:,1) = 0; % the first choice task has no chosen alternative
+Q = repmat([.7 0 .5;0 .8 .6;1 1.2 1],1,NP*2/3);
+choices = struct('Y',Y(:),'Xa',randn(n,2)); quantities = struct('Y',Q(:),'priceMat',ones(n,1),'I',2000*ones(n,1),'Xa',randn(n,2));
+for f = {@DataCleanDCE,choices;@DataCleanDCE2,choices;@DataCleanDCE_MDCEV,quantities}'
+    name = func2str(f{1}); O = struct('NP',NP,'NCT',2,'NAlt',3,'OutputDir',fullfile(work,name),'CheckSeparation',0,'HessEstFix',1);
+    O1 = O; O1.OutputLogFile = fullfile(work,name,'one.txt'); O1.HesEstFix = 5; O1.Draws = 9; O1.NumGrad = 7; % a misspelt option, two invalid values
+    O2 = O; O2.OutputLogFile = fullfile(work,name,'two.txt'); O2.RealMinn = 1;                              % the second data set of the session
+    [~,~] = f{1}(f{2},O1); [~,~] = f{1}(f{2},O2); diary off
+    one = fileread(O1.OutputLogFile); two = fileread(O2.OutputLogFile);
+    expected = {'DCE screen output is being saved to:','HesEstFix is not an option','EstimOpt.Draws = 9 is not','no chosen alternative','EstimOpt.NumGrad = 7 is not'};
+    if strcmp(name,'DataCleanDCE_MDCEV'), expected(4) = []; end
+    place = cellfun(@(s) [strfind(one,s),Inf],expected,'UniformOutput',false); place = cellfun(@(p) p(1),place);
+    assert(all(isfinite(place)) && issorted(place) && place(1) == 1,'%s: positions of the messages in the log: %s.',name,mat2str(place));
+    assert(contains(two,'RealMinn is not an option') && ~contains(one,'RealMinn'),'%s: a message of the second data set is in the log of the first.',name);
+end
+fprintf('test_output_links: messages of the DataClean functions passed.\n');
+end
+
+function closeNew(figs,fmt)
+format(fmt);
+delete(setdiff(findall(0,'Type','figure'),figs));
 end
 
 function L = printedLines(txt)

@@ -141,15 +141,15 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt)
 %   dceSimulationDefaults, setupDceOutputDefaults, DataCleanDCE2,
 %   DataCleanDCE_MDCEV.
 
-dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+EstimOptGiven = EstimOpt;
+EstimOpt = setupDceOutputDefaults(EstimOpt); % first, so that the messages of the checks are in the log
+dceCheckOptions(INPUT,EstimOptGiven); % warns about fields that nothing reads (misspelt options)
 EstimOpt = dceCleanOptions(EstimOpt); % an empty value or one of the wrong type counts as not given
 INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE'); % stops when the data cannot have the format described above
 
 % global TolB
 % save tmp_DataCleanDCE
 % return
-
-EstimOpt = setupDceOutputDefaults(EstimOpt);
 
 inputnames = fieldnames(INPUT);
 for i=1:length(inputnames)

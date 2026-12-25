@@ -18,7 +18,9 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE2(INPUT,EstimOpt)
 %
 %   See also DataCleanDCE, dceCheckData.
 
-dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+EstimOptGiven = EstimOpt;
+EstimOpt = setupDceOutputDefaults(EstimOpt); % first, so that the messages of the checks are in the log
+dceCheckOptions(INPUT,EstimOptGiven); % warns about fields that nothing reads (misspelt options)
 EstimOpt = dceCleanOptions(EstimOpt); % an empty value or one of the wrong type counts as not given
 INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE2'); % stops when the data cannot have the format described above
 
@@ -40,8 +42,6 @@ INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE2'); % stops when the data cann
 % INPUT.Xa = readmatrix(filePath1);
 % EstimOpt.NamesA = {'1','2','-Cost'};
 %% 
-
-EstimOpt = setupDceOutputDefaults(EstimOpt);
 
 inputnames = fieldnames(INPUT);
 for i=1:length(inputnames)

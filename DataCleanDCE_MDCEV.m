@@ -44,11 +44,11 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE_MDCEV(INPUT,EstimOp
 %
 %   See also DataCleanDCE, DataCleanVCE, dceCheckData, dceCheckOptions.
 
-dceCheckOptions(INPUT,EstimOpt); % warns about fields that nothing reads (misspelt options)
+EstimOptGiven = EstimOpt;
+EstimOpt = setupDceOutputDefaults(EstimOpt); % first, so that the messages of the checks are in the log
+dceCheckOptions(INPUT,EstimOptGiven); % warns about fields that nothing reads (misspelt options)
 EstimOpt = dceCleanOptions(EstimOpt); % an empty value or one of the wrong type counts as not given
 INPUT = dceCheckData(INPUT,EstimOpt,'DataCleanDCE_MDCEV',false); % stops when the data cannot have the format described above
-
-EstimOpt = setupDceOutputDefaults(EstimOpt);
 
 if nansum(INPUT.Y<0)
     cprintf(rgb('DarkOrange'),'WARNING: There are negatives values in INPUT.Y. At the moment DataCleanDCE_MDCEV is not customized for such event. Try to check and adjust data manually.\n')

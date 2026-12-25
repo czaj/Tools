@@ -53,17 +53,19 @@ currentDiary = currentDiaryFile();
 % A log name that an earlier call of this function filled in (the options are
 % used again) is not a name chosen by the user. Unless that log is the active
 % diary it is left as it is and this call starts or adopts a log as for new
-% options; a name chosen by the user is replaced, see below.
+% options; a name chosen by the user is replaced, see below. The same when no
+% log is wanted any more: the active one is then closed below.
+noLog = isfield(EstimOpt,'SaveTxtOutput') && isequal(EstimOpt.SaveTxtOutput,0);
 if isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile) && ...
         isfield(EstimOpt,'OutputLogFileAuto') && ~isempty(EstimOpt.OutputLogFileAuto) && ...
         strcmpi(absolutePath(EstimOpt.OutputLogFile),absolutePath(EstimOpt.OutputLogFileAuto)) && ...
-        ~strcmpi(absolutePath(EstimOpt.OutputLogFile),absolutePath(currentDiary))
+        (noLog || ~strcmpi(absolutePath(EstimOpt.OutputLogFile),absolutePath(currentDiary)))
     EstimOpt.OutputLogFile = '';
 end
 if ~isempty(currentDiary)
     if isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile)
         requestedDiary = absolutePath(char(string(EstimOpt.OutputLogFile)));
-        if strcmpi(absolutePath(currentDiary),requestedDiary)
+        if strcmpi(absolutePath(currentDiary),requestedDiary) && ~(noLog && isAutoDiary(currentDiary))
             return
         end
         diary off;
@@ -76,7 +78,7 @@ if ~isempty(currentDiary)
     end
 end
 
-if isfield(EstimOpt,'SaveTxtOutput') && isequal(EstimOpt.SaveTxtOutput,0)
+if noLog
     return
 end
 
