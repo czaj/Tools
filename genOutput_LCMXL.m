@@ -15,10 +15,6 @@ for name = fieldnames(Heads)' % names of covariates in the headings
     end
 end
 
-if ~isfield(EstimOpt,'xlsOverwrite')
-    EstimOpt.xlsOverwrite = 1;
-end
-
 head1 = {'var.', 'dist.', 'coef.','sign.' ,'st.err.' , 'p-value'};
 head2 = {'dist.','coef.','sign.' ,'st.err.' , 'p-value'};
 head3 = {'var.', '', 'coef.','sign.' ,'st.err.' , 'p-value'};
@@ -467,7 +463,10 @@ if isempty(fileBase)
 elseif length(fileBase) > 150
     fileBase = regexprep(strtrim(fileBase(1:150)),'[\. ]+$','');
 end
-fullSaveName = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir);
+[fullSaveName,note] = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir);
+if EstimOpt.Display ~= 0 && ~isempty(note)
+    disp(note)
+end
 
 % the last lines of the output say where the results are
 [fullSaveName,logFile] = printOutputLinks(fullSaveName,'',EstimOpt.Display ~= 0);

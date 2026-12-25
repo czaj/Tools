@@ -59,6 +59,19 @@ for i = 1:size(c,1)
     assert(numel(used) == c{i,4} && (isempty(used) || isequal(used,b)),'Second run (%s): %s used.',c{i,5},mat2str(used,17));
     assert(contains(text,'EstimOpt.UseBackup = 1') == (c{i,4} == 0 && i ~= 12) && contains(text,'This run continues from the previous run of the same model') == (i == 1),'Second run (%s): "%s".',c{i,5},text);
 end
+% ... and it replaces the results file of the first run if nothing but settings of the optimizer differs
+R.mine.OutputFile = 'C:\out\x(1).xlsx'; path = R.mine.OutputFile;
+way = spec; way.StepTolerance = 1e-9; way.FunctionTolerance = 1e-9; way.OptimalityTolerance = 1e-9; way.eps = 1e-9; way.MaxAbsB = 5; way.Display = 0;
+c = {spec,path,'nothing';way,path,'tolerances, Display';setfield(spec,'UseBackup',1),path,'UseBackup = 1';setfield(spec,'UseBackup',0),'','UseBackup = 0'}; %#ok<SFLD>
+for f = {'NRep',200;'Draws',3;'Seed1',7;'HaltonSkip',9;'HessEstFix',0;'RobustStd',1;'NumGrad',1;'RealMin',1;'NamesA',{'a';'b'};'ProjectName','y';'NSdSim',1e5}', c(end+1,:) = {setfield(spec,f{:}),'',f{1}}; end %#ok<SFLD,AGROW>
+for i = 1:size(c,1)
+    evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); S = R;
+    [~,used,S.EstimOpt.ContinuedFile] = evalc('startFromBackup(c{i,1},3,''mine'',R,data)');
+    assert(strcmp(S.EstimOpt.ContinuedFile,c{i,2}) && isequal(isempty(used),i == 4),'Results file of the first run, %s changed: "%s".',c{i,3},S.EstimOpt.ContinuedFile);
+end
+evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); B_backup = b;
+[~,used,file] = evalc('startFromBackup(spec,3,''mine'',R,data)'); assert(isequal(used,b) && isempty(file),'Results file of the first run, start given by the user.');
+
 evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); B_backup = -b; % values of the user come before the first run
 [~,used] = evalc('startFromBackup(again,3,''mine'',R,data)'); assert(isequal(used,-b),'Second run with values of the user.');
 evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b+1,struct(''iteration'',3,''fval'',1),''iter'')'); % another model was estimated in between

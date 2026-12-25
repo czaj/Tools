@@ -96,13 +96,28 @@ assert(strcmp(xf,fullfile(work,'rel out','tiny.xlsx')) && exist(xf,'file') == 2,
 assert(strcmp(lf,d1) && iscell(C) && strcmp(L{end-1},['Results saved to: ' plainOrLink(xf)]) && ...
     strcmp(L{end},['Screen output saved to: ' plainOrLink(lf)]),'Last lines: %s | %s',L{end-1},L{end});
 diary off
-O.Display = 0;                                                            % quiet: same names, nothing printed
+first = xf; before = fileread(first);
+O.Display = 0; O.xlsOverwrite = 1; R.DetailsA(1) = 2;                     % quiet: nothing printed; the file is replaced on request
 txt = evalc(call);
-assert(isempty(strtrim(txt)) && strcmp(xf,fullfile(work,'rel out','tiny.xlsx')) && isempty(lf));
-O.Display = 1; O.xlsOverwrite = 0;                                        % keep the file: the new name is reported
+assert(isempty(strtrim(txt)) && strcmp(xf,first) && isempty(lf) && ~strcmp(fileread(first),before));
+before = fileread(first); O.Display = 1; O = rmfield(O,'xlsOverwrite'); R.DetailsA(1) = 3; % by default an existing file is kept: the new name is reported
 txt = evalc(call); L = printedLines(txt);
-assert(strcmp(xf,fullfile(work,'rel out','tiny(1).xlsx')) && exist(xf,'file') == 2 && ...
-    strcmp(L{end},['Results saved to: ' plainOrLink(xf)]),'%s',xf);
+assert(strcmp(xf,fullfile(work,'rel out','tiny(1).xlsx')) && exist(xf,'file') == 2 && strcmp(fileread(first),before) && ...
+    strcmp(L{end},['Results saved to: ' plainOrLink(xf)]) && endsWith(L{end-1},first) && contains(L{end-1},'The existing file is kept'),'%s',txt);
+% a run that continues the previous run of the same model replaces its file, whatever its number, and nothing else
+second = xf; kept = fileread(second); O.ContinuedFile = second; R.DetailsA(1) = 4; txt = evalc(call); L = printedLines(txt);
+assert(strcmp(xf,second) && strcmp(fileread(first),before) && ~strcmp(fileread(second),kept) && strcmp(L{end},['Results saved to: ' plainOrLink(xf)]) && ...
+    strcmp(L{end-1},['This run replaces the file of the previous stage: ' second]),'%s',txt);
+O.ContinuedFile = first; O.Display = 0; evalc(call); assert(strcmp(xf,first)); O.Display = 1;
+for other = {'tiny',fullfile(work,'rel out','tinyx.xlsx');'tin',first;'other',first;'tiny',fullfile(work,'tiny.xlsx')}' % a name that is not that of this model, or a file that is not there
+    copyfile(first,fullfile(work,'rel out','tinyx.xlsx')); n = dir(fullfile(work,'rel out','*.xlsx')); O.OutputFilePrefix = other{1}; O.ContinuedFile = other{2}; evalc(call);
+    assert(~strcmp(xf,other{2}) && numel(dir(fullfile(work,'rel out','*.xlsx'))) == numel(n)+1,'%s was taken for the file of the previous run of %s.',other{:}); delete(xf);
+end
+delete(fullfile(work,'rel out','tinyx.xlsx')); O = rmfield(O,'ContinuedFile'); O.OutputFilePrefix = 'tiny';
+% the name of the model in the file name
+P = O; O = rmfield(O,'OutputFilePrefix'); O.ProjectName = 'p'; evalc(call); assert(strcmp(xf,fullfile(work,'rel out','Tiny_results_p.xlsx')),'%s',xf); delete(xf);
+O.OutputModelName = 'T_d'; txt = evalc(call); assert(strcmp(xf,fullfile(work,'rel out','T_d_results_p.xlsx')) && contains(txt,'Tiny model'),'%s',xf); delete(xf); O = P;
+O.xlsOverwrite = 0;                                                       % as the default
 % ... also when another session takes the next name at this moment (its marker folder is there): the
 % name is not shared; a marker left behind by a session that died delays the next save but does not block it
 mkdir(fullfile(work,'rel out','tiny(2).xlsx.lock'));
@@ -182,12 +197,18 @@ assert(contains(fileread(ud),'USER DIARY LINE') && ~strcmpi(e6.OutputLogFile,ud)
 evalc('e8 = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s8'')));'); fprintf('FIRST RUN TEXT\n'); diary off
 evalc('e9 = setupDceOutputDefaults(e8);'); fprintf('SECOND RUN TEXT\n'); diary off
 assert(contains(fileread(e8.OutputLogFile),'FIRST RUN TEXT') && contains(fileread(e9.OutputLogFile),'SECOND RUN TEXT'),'The log of an earlier run was replaced.');
-% ... whereas a log named by the user is replaced
-named = fullfile(work,'s8','named.txt');
-evalc('eu = setupDceOutputDefaults(struct(''OutputDir'',fullfile(work,''s8''),''OutputLogFile'',named));'); fprintf('NAMED ONE\n'); diary off
-evalc('eu = setupDceOutputDefaults(eu);'); fprintf('NAMED TWO\n'); diary off
-txt = fileread(named);
-assert(strcmp(eu.OutputLogFile,named) && ~contains(txt,'NAMED ONE') && contains(txt,'NAMED TWO'),'A log named by the user must be replaced.');
+% ... and so is a log named by the user: the next one gets a number, also with xlsOverwrite = 1
+named = fullfile(work,'s8','named.txt'); options = struct('OutputDir',fullfile(work,'s8'),'OutputLogFile',named);
+evalc('eu = setupDceOutputDefaults(options);'); fprintf('NAMED ONE\n'); diary off
+evalc('ev = setupDceOutputDefaults(eu);'); fprintf('NAMED TWO\n');
+evalc('ew = setupDceOutputDefaults(options);'); fprintf('NAMED TWO, SECOND DATA SET\n');              % the log for this name is on: it goes on
+[~,~,lf] = evalc('printOutputLinks(f,'''',0)'); diary off
+one = fileread(named); two = fileread(fullfile(work,'s8','named(1).txt'));
+assert(strcmp(eu.OutputLogFile,named) && contains(one,'NAMED ONE') && ~contains(one,'NAMED TWO'),'A log named by the user was replaced.');
+assert(strcmp(ev.OutputLogFile,fullfile(work,'s8','named(1).txt')) && strcmp(ew.OutputLogFile,ev.OutputLogFile) && strcmp(lf,ev.OutputLogFile) && ...
+    contains(two,'NAMED TWO') && contains(two,'SECOND DATA SET'),'%s, %s, %s',ev.OutputLogFile,ew.OutputLogFile,lf);
+options.xlsOverwrite = 1; evalc('ex = setupDceOutputDefaults(options);'); diary off
+assert(strcmp(ex.OutputLogFile,fullfile(work,'s8','named(2).txt')) && isequal(fileread(named),one),'%s',ex.OutputLogFile);
 % SaveTxtOutput = 0 closes a log that this function started, also when the options of that log are used again
 for given = {struct('OutputDir',fullfile(work,'s9')),struct('OutputDir',fullfile(work,'s9'),'OutputLogFile',fullfile(work,'s9','named.txt'))}
     evalc('ea = setupDceOutputDefaults(given{1});'); fprintf('TEXT BEFORE\n'); assert(strcmpi(get(0,'Diary'),'on'));

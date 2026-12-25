@@ -1,4 +1,4 @@
-function fullSaveName = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir)
+function [fullSaveName,note] = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir)
 % writeResultsXlsx saves model output as a macro-free formatted .xlsx file with
 % the sheets Results (the formatted results table), Script and Log (the calling
 % script and the screen output) and Word 2dp / Word 4dp (each estimate with its
@@ -17,9 +17,18 @@ function fullSaveName = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,sa
 % fullSaveName is the full path of the file that was written: fileBase with the
 % extension .xlsx in the folder saveDir (the current folder if not given; a
 % relative saveDir is completed with the current folder; the folder is created
-% if needed). An existing file of that name is replaced. (1), (2), ... is added
-% to the name if EstimOpt.xlsOverwrite is 0 and the file exists, and, with a
-% warning, if the file cannot be replaced (e.g. it is open in Excel).
+% if needed). An existing file is never replaced without a request: it is kept,
+% and (1), (2), ... is added to the name of the new one. It is replaced
+%  - with EstimOpt.xlsOverwrite = 1 (the default is 0);
+%  - when it was written by the previous run of the same model and this run
+%    continues that run with nothing but other settings of the optimizer, for
+%    example trust-region first and then quasi-newton (EstimOpt.ContinuedFile,
+%    which the models take from startFromBackup).
+% If a file cannot be replaced (e.g. it is open in Excel) the new one gets a
+% number as well, with a warning.
+%
+% note is a line of text about it for the output of the model: which file was
+% replaced or kept, '' if there was none.
 
 if nargin < 5 || isempty(saveDir)
     saveDir = pwd;
@@ -30,8 +39,29 @@ saveDir = absolutePath(saveDir);
 [~,~] = mkdir(saveDir);
 
 fileBase = safeExcelFileBase(fileBase);
-fullSaveName = fullfile(saveDir,[fileBase '.xlsx']);
+requested = printOutputLinks(fullfile(saveDir,[fileBase '.xlsx']),'',0); % full path without . and ..
+continued = continuedFile(EstimOpt,requested);
+overwrite = isfield(EstimOpt,'xlsOverwrite') && isequal(EstimOpt.xlsOverwrite,1);
+if isempty(continued)
+    fullSaveName = requested;
+    EstimOpt.xlsOverwrite = double(overwrite);
+else
+    fullSaveName = continued;
+    EstimOpt.xlsOverwrite = 1;
+end
+fullSaveName = writeFile(EstimOpt,Results,ResultsOut,saveDir,fullSaveName);
 
+note = '';
+if isempty(fullSaveName)
+    return
+elseif strcmpi(fullSaveName,continued)
+    note = ['This run replaces the file of the previous stage: ' continued];
+elseif ~overwrite && ~strcmpi(fullSaveName,requested)
+    note = ['The existing file is kept (EstimOpt.xlsOverwrite = 1 replaces it): ' requested];
+end
+end
+
+function fullSaveName = writeFile(EstimOpt,Results,ResultsOut,saveDir,fullSaveName)
 engine = 'native';
 if isfield(EstimOpt,'XlsxEngine') && ~isempty(EstimOpt.XlsxEngine)
     engine = lower(char(string(EstimOpt.XlsxEngine)));
@@ -52,6 +82,19 @@ try
 catch ME
     warning('writeResultsXlsx:ExportFailed','Writing %s failed: %s', fullSaveName, ME.message);
     fullSaveName = '';
+end
+end
+
+function file = continuedFile(EstimOpt,requested)
+% The file of the run that this one continues, if it is there and has the requested name, with or without a number.
+file = '';
+if ~isfield(EstimOpt,'ContinuedFile') || isempty(EstimOpt.ContinuedFile), return, end
+previous = char(string(EstimOpt.ContinuedFile));
+[folder,name,ext] = fileparts(requested);
+[previousFolder,previousName,previousExt] = fileparts(previous);
+if strcmpi(folder,previousFolder) && strcmpi(ext,previousExt) && exist(previous,'file') == 2 && ...
+        ~isempty(regexpi(previousName,['^' regexptranslate('escape',name) '(\(\d+\))?$'],'once'))
+    file = previous;
 end
 end
 

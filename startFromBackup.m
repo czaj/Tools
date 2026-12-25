@@ -1,8 +1,8 @@
-function b = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
+function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
 % STARTFROMBACKUP Starting values from the global variable B_backup, or [].
 %
 %   b = startFromBackup(EstimOpt,sizes)
-%   b = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
+%   [b,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
 %
 % Every model calls it once, with all five arguments, before it looks for
 % other starting values.
@@ -18,10 +18,14 @@ function b = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
 %    Results_old - the results that the user gave to the model
 %    INPUT       - the data
 %
-% Output:
+% Outputs:
 %    b - the values of B_backup as a column (a matrix as it is), or [] when
 %        there are none that fit, when they are left aside, or when the user
 %        gave starting values in Results_old.<model>.b0, which come first
+%    continuedFile - the results file of the previous run, if this run
+%        continues it (see below) and nothing but settings of the optimizer
+%        differs, otherwise ''. writeResultsXlsx replaces this file; every
+%        other existing file is kept
 %
 % Values that the user put into B_backup are always used, for example
 % B_backup = [0.16;0.49;0.61], B_backup = Results.MXL_d.bhat or a changed copy
@@ -59,13 +63,17 @@ function b = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
 % itself, typed in again with 17 or more digits with no estimation in between.
 
 global B_backup B_backup_auto %#ok<GVMIS>
-persistent last % data and specification of the last run of every model
-b = [];
+persistent last % data and options of the last run of every model
+b = []; continuedFile = '';
 if nargin < 3 || isempty(model), model = '<model>'; end
-again = false;
+again = false; previousFile = '';
 if nargin >= 5
-    this = {fingerprint(INPUT),fingerprint(withoutTechnicalOptions(EstimOpt))};
-    again = isfield(last,model) && isequaln(last.(model),this) && inResults(Results_old,B_backup_auto);
+    options = fingerprint(EstimOpt);
+    this = {fingerprint(INPUT),withoutOptions(options,'technical'),withoutOptions(options,'optimizer')};
+    if isfield(last,model) && isequaln(last.(model)(1:2),this(1:2))
+        [again,file] = inResults(Results_old,B_backup_auto);
+        if isequaln(last.(model){3},this{3}), previousFile = file; end
+    end
     last.(model) = this;
     if isfield(Results_old,model) && isfield(Results_old.(model),'b0') && any(numel(Results_old.(model).b0) == prodSize(sizes))
         return
@@ -87,6 +95,7 @@ if isequaln(B_backup,keepBackup(B_backup_auto)) % left by an estimation
     b = B_backup_auto;
     if again && ~isequal(request,0)
         text = 'This run continues from the previous run of the same model: its estimates are the starting values (Backup)';
+        continuedFile = previousFile;
     elseif ~isequal(request,1)
         b = [];
         text = ['The parameters that an earlier estimation left in B_backup would fit this model, but are not used as starting values. To use them: EstimOpt.UseBackup = 1 or Results.',model,'.b0 = B_backup'];
@@ -105,28 +114,33 @@ function n = prodSize(sizes)
 if iscell(sizes), n = prod(sizes{1}); else, n = sizes(:); end
 end
 
-function found = inResults(R,b)
-% Are these the estimates of one of the results that the user passes on?
-found = false;
+function [found,file] = inResults(R,b)
+% Are these the estimates of one of the results that the user passes on? file: the results file of that model.
+found = false; file = '';
 if ~isstruct(R) || ~isscalar(R) || isempty(b), return, end
 for f = fieldnames(R)'
     r = R.(f{1});
-    if isstruct(r) && isscalar(r) && isfield(r,'bhat') && isnumeric(r.bhat) && numel(r.bhat) == numel(b)
-        found = found || all(abs(r.bhat(:)-b(:)) <= 1e-9*max(1,abs(b(:)))); % bhat may have been calculated in other units
+    if isstruct(r) && isscalar(r) && isfield(r,'bhat') && isnumeric(r.bhat) && numel(r.bhat) == numel(b) && ...
+            all(abs(r.bhat(:)-b(:)) <= 1e-9*max(1,abs(b(:)))) % bhat may have been calculated in other units
+        found = true;
+        if isfield(r,'OutputFile') && ~isempty(r.OutputFile), file = char(r.OutputFile); end
     end
 end
 end
 
-function E = withoutTechnicalOptions(E)
-% Options that can change between two runs of the same model: optimizer, draws, standard errors, output.
-if ~isstruct(E), return, end
+function E = withoutOptions(E,kind)
+% 'optimizer': without the options that change nothing but the way to the maximum and what is printed on it.
+% 'technical': also without those of the draws, the standard errors and the output. What is left is the model.
 names = fieldnames(E);
-technical = ismember(names,{'UseBackup','NumGrad','ApproxHess','HessEstFix','RobustStd','RealMin','ConstVarActive','eps','MaxAbsB', ...
-    'StopOnExtremeB','ProgressOutputFcn','GPU','Draws','NRep','SobolLayout','Seed1','Seed2','Drawskeep','NSdSim','EffectiveMoments', ...
-    'ImportanceSampling','Scores','ClassScores','R2type','Display','NoOutput','NoSigRows','ProjectName','DataFile','SourceScript', ...
-    'ScriptFile','ScriptPath','SaveTxtOutput','LogFile','DiaryFile','xlsOverwrite','XlsxEngine'}) | ...
-    ~cellfun(@isempty,regexp(names,'^(EM|Hybrid|Halton|IS|LMLSearch|Check|Separation|Names|Output|Plot)|Tolerance$','once'));
-E = rmfield(E,names(technical));
+out = ismember(names,{'UseBackup','ContinuedFile','Display','eps','MaxAbsB','StopOnExtremeB','ProgressOutputFcn', ...
+    'HybridOptimize','HybridStartHessian','SpikeStart'}) | ~cellfun(@isempty,regexp(names,'^EM|Tolerance$','once'));
+if strcmp(kind,'technical')
+    out = out | ismember(names,{'NumGrad','ApproxHess','HessEstFix','RobustStd','RealMin','ConstVarActive','GPU','Draws','NRep','SobolLayout', ...
+        'Seed1','Seed2','Drawskeep','NSdSim','EffectiveMoments','ImportanceSampling','Scores','ClassScores','R2type','NoOutput','NoSigRows', ...
+        'ProjectName','DataFile','SourceScript','ScriptFile','ScriptPath','SaveTxtOutput','LogFile','DiaryFile','xlsOverwrite','XlsxEngine'}) | ...
+        ~cellfun(@isempty,regexp(names,'^(Hybrid|Halton|IS|LMLSearch|Check|Separation|Names|Output|Plot)','once'));
+end
+E = rmfield(E,names(out));
 end
 
 function s = fingerprint(S)

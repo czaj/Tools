@@ -13,11 +13,16 @@ function [ResultsOut,fullSaveName,logFile] = genOutput(EstimOpt,Results,Head,Tai
 % The file goes to EstimOpt.OutputDir (the current folder if not set) and is
 % named EstimOpt.OutputFilePrefix if given, otherwise
 % <model name>_results_<EstimOpt.ProjectName>, or <model name>_results without
-% a project name. EstimOpt.xlsOverwrite = 0 keeps an existing file and adds
-% (1), (2), ... to the new name; by default the file is replaced.
+% a project name. The model name is EstimOpt.OutputModelName, which a model sets
+% when its title in the table is not fit for a file name, otherwise the title
+% (Head{1,1}). An existing file is kept, and (1), (2), ... is added to the new
+% name; EstimOpt.xlsOverwrite = 1 replaces it, and so does a run that continues
+% the previous run of the same model with other settings of the optimizer (see
+% writeResultsXlsx).
 % If EstimOpt.Display is not 0 the last lines printed are (see printOutputLinks)
 %   Results saved to: <fullSaveName>
 %   Screen output saved to: <logFile>
+% and before them a line that names the file that was kept or replaced, if any.
 
 if nargin < 10
     Type = 0;
@@ -35,10 +40,6 @@ for name = fieldnames(Heads)' % names of covariates in the headings
         Heads.(name{1})(ismissing(Heads.(name{1}))) = "";
         Heads.(name{1}) = cellstr(Heads.(name{1}));
     end
-end
-
-if ~isfield(EstimOpt,'xlsOverwrite')
-    EstimOpt.xlsOverwrite = 1;
 end
 
 head1 = {'var.', 'dist.', 'coef.','sign.' ,'st.err.' , 'p-value'};
@@ -595,6 +596,9 @@ else
 end
 
 modelName = Head{1,1};
+if isfield(EstimOpt,'OutputModelName') && ~isempty(EstimOpt.OutputModelName)
+    modelName = char(string(EstimOpt.OutputModelName));
+end
 
 if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)
     fileBase = char(string(EstimOpt.OutputFilePrefix));
@@ -606,7 +610,10 @@ else
 end
 
 fileBase = safeExcelFileBase(fileBase);
-fullSaveName = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir);
+[fullSaveName,note] = writeResultsXlsx(EstimOpt,Results,ResultsOut,fileBase,saveDir);
+if EstimOpt.Display ~= 0 && ~isempty(note)
+    disp(note)
+end
 
 % the last lines of the output say where the results are
 [fullSaveName,logFile] = printOutputLinks(fullSaveName,'',EstimOpt.Display ~= 0);

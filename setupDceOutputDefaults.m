@@ -20,7 +20,10 @@ function EstimOpt = setupDceOutputDefaults(EstimOpt)
 %                   user is kept and used instead. EstimOpt.SaveTxtOutput = 0: no
 %                   diary is started. If the diary cannot be started a warning is
 %                   issued and the estimation goes on without it.
-%                   A file named by the user in OutputLogFile is replaced. A name
+%                   An existing log is never replaced: if the file that the user
+%                   named in OutputLogFile exists, (1), (2), ... is added to the
+%                   name, as for the results files. A log that is on for this
+%                   name goes on. A name
 %                   filled in here is marked in EstimOpt.OutputLogFileAuto: when
 %                   the options are used again after that diary was closed, the
 %                   earlier log is kept and a new one is started.
@@ -65,7 +68,11 @@ end
 if ~isempty(currentDiary)
     if isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile)
         requestedDiary = absolutePath(char(string(EstimOpt.OutputLogFile)));
-        if strcmpi(absolutePath(currentDiary),requestedDiary) && ~(noLog && isAutoDiary(currentDiary))
+        numbered = isAutoDiary(currentDiary) && isappdata(0,'DCEAutoDiaryRequested') && strcmpi(getappdata(0,'DCEAutoDiaryRequested'),requestedDiary);
+        if (strcmpi(absolutePath(currentDiary),requestedDiary) || numbered) && ~(noLog && isAutoDiary(currentDiary))
+            if numbered
+                EstimOpt.OutputLogFile = absolutePath(currentDiary); % the log that was started for this name, with a number
+            end
             return
         end
         diary off;
@@ -85,7 +92,18 @@ end
 namedByUser = isfield(EstimOpt,'OutputLogFile') && ~isempty(EstimOpt.OutputLogFile);
 if namedByUser
     logFile = absolutePath(EstimOpt.OutputLogFile);
+    requestedLog = logFile;
+    [logDir,logBase,logExt] = fileparts(logFile);
+    if ~isempty(logDir)
+        [~,~] = mkdir(logDir);
+    end
+    k = 0;
+    while ~reserveName(logFile) && k < 10000 % an existing file is kept
+        k = k + 1;
+        logFile = fullfile(logDir,sprintf('%s(%d)%s',logBase,k,logExt));
+    end
 else
+    requestedLog = '';
     if ~isempty(sourceScript) && exist(sourceScript,'file') == 2
         [~,scriptBase] = fileparts(sourceScript);
     else
@@ -108,9 +126,6 @@ try
     if ~isempty(logDir)
         [~,~] = mkdir(logDir);
     end
-    if namedByUser && exist(logFile,'file') == 2
-        delete(logFile);
-    end
     diary(logFile);
     diary on;
 catch diaryError
@@ -123,6 +138,7 @@ if ~namedByUser
     EstimOpt.OutputLogFileAuto = logFile; % filled in here, not chosen in the options
 end
 setappdata(0,'DCEAutoDiaryFile',logFile);
+setappdata(0,'DCEAutoDiaryRequested',requestedLog);
 fprintf('DCE screen output is being saved to: %s\n',logFile);
 end
 
