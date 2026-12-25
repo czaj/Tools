@@ -45,12 +45,12 @@ evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); B_backup = [B_b
 [~,used] = evalc('startFromBackup(E,5)'); assert(numel(used) == 5,'A longer copy of B_backup: %d values used.',numel(used));
 
 % the same model again, with the results of the first run in Results: goes on from it, whatever changes in the optimizer, the draws or the output
-data = struct('Y',repmat([0;1],1000,1),'Xa',reshape(sin(1:4000),2000,2),'W',[]); spec = struct('NP',100,'NCT',10,'NAlt',2,'WTP_space',0,'Dist',[0 0],'Display',1,'HessEstFix',5,'NRep',100);
+data = struct('Y',repmat([0;1;1;0],500,1),'Xa',reshape(sin(1:4000),2000,2),'W',[]); spec = struct('NP',100,'NCT',10,'NAlt',2,'WTP_space',0,'Dist',[0 0],'Display',1,'HessEstFix',5,'NRep',100);
 R = struct('MNL',struct('bhat',[1;2;3]),'mine',struct('bhat',b,'LL',-1)); % the field can have any name
 again = spec; again.HessEstFix = 0; again.NRep = 1000; again.ProjectName = 'x'; again.StepTolerance = 1e-9; again.HaltonSkip = 5; again.NamesA = {'a';'b'};
-other = spec; other.WTP_space = 1; held = spec; held.BActive = [1 0]; otherY = data; otherY.Y([1 2]) = [1;0]; otherX = data; otherX.Xa(7) = 0; more = data; more.Xm = ones(2000,1); swapped = data; swapped.Xa = data.Xa([2:2000,1],:);
+other = spec; other.WTP_space = 1; held = spec; held.BActive = [1 0]; otherY = data; otherY.Y([1 2]) = [1;0]; twoY = data; twoY.Y(1:4) = [1;0;0;1]; otherX = data; otherX.Xa(7) = 0; more = data; more.Xm = ones(2000,1); swapped = data; swapped.Xa = data.Xa([2:2000,1],:);
 never = again; never.UseBackup = 0; request.WTP_space = 1; same = struct('mine',struct('bhat',b)); changed = struct('mine',struct('bhat',b+1e-3)); same.mine.b0 = b;
-c = {data,again,R,3,'the same model again';data,never,R,0,'UseBackup = 0';data,other,R,0,'another specification';data,held,R,0,'a parameter held';otherY,spec,R,0,'other choices';otherX,spec,R,0,'another attribute'; ...
+c = {data,again,R,3,'the same model again';data,never,R,0,'UseBackup = 0';data,other,R,0,'another specification';data,held,R,0,'a parameter held';otherY,spec,R,0,'another choice';twoY,spec,R,0,'other choices in two tasks';otherX,spec,R,0,'another attribute'; ...
     more,spec,R,0,'one more field of INPUT';swapped,spec,R,0,'rows in another order';data,spec,changed,0,'results of another run';data,spec,struct,0,'no results passed on';data,spec,[],0,'Results empty';data,spec,same,0,'starting values in b0'; ...
     otherX,setfield(other,'UseBackup',1),struct,3,'UseBackup = 1'}; %#ok<SFLD>
 for i = 1:size(c,1)

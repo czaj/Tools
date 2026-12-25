@@ -162,7 +162,8 @@ E = rmfield(E,names(out));
 end
 
 function s = fingerprint(S)
-% Small values as they are; of large arrays the size and some sums of the elements.
+% Small values as they are; of large arrays the size and some sums of the elements. The weights w have no pattern: with the number of
+% the row as the weight, two samples of 100 choice tasks with the same attributes and other choices had the same sums in 4 cases of 100.
 s = struct;
 if ~isstruct(S), return, end
 for f = fieldnames(S)'
@@ -170,12 +171,13 @@ for f = fieldnames(S)'
     if (isnumeric(x) || islogical(x)) && numel(x) > 1000
         d = size(x);
         if ~ismatrix(x) || d(1) < d(2), x = x(:); end
-        w = mod((1:size(x,1))',1009)+1;
-        sums = zeros(4,size(x,2));
+        w = round(1e6*sin((1:size(x,1))')); % whole numbers: the sums of whole numbers have no rounding errors
+        sums = zeros(5,size(x,2));
         for k = 1:size(x,2)
             v = double(full(x(:,k)));
-            v(~isfinite(v)) = 0;
-            sums(:,k) = [sum(v);sum(v.^2);w'*v;sum(~isfinite(x(:,k)))];
+            missing = double(~isfinite(v));
+            v(missing == 1) = 0;
+            sums(:,k) = [sum(v);sum(v.^2);w'*v;sum(missing);w'*missing];
         end
         x = {d,sums};
     elseif ~isnumeric(x) && ~islogical(x) && numel(x) > 1000
