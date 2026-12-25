@@ -9,8 +9,8 @@ function [D,TailRows] = dceHessDiagnostics(Results,EstimOpt,W,label,llFun,robust
 %    Results - the module's Results, with Results.hess already restricted to
 %              the free parameters and Results.ihess computed from it, and
 %              before any robust sandwich is applied to Results.ihess
-%    EstimOpt - the module's EstimOpt; HessEstFix, NumGrad, BActive and
-%              RobustStd are read when present
+%    EstimOpt - the module's EstimOpt; HessEstFix, NumGrad, BActive, BLimit
+%              and RobustStd are read when present
 %    W       - the weights of the likelihood, as the module's own robust block
 %              uses them; [] or 1 for an unweighted model
 %    label   - model name used in printed messages, e.g. 'LC'
@@ -36,8 +36,13 @@ function [D,TailRows] = dceHessDiagnostics(Results,EstimOpt,W,label,llFun,robust
 % The module's own jacobian is reused only for HessEstFix 0 and 5, where the
 % modules store a genuine observation-level jacobian. For 1 and 2 the reported
 % standard errors are the BHHH ones, so the comparison is reported as not
-% applicable instead of a meaningless 1; for the remaining settings the
-% jacobian is recomputed from llFun.
+% applicable instead of a meaningless 1; so it is for 0 when the optimizer was
+% given J'*J as the Hessian (trust-region with a user-supplied Hessian). For
+% the remaining settings the jacobian is recomputed from llFun.
+%
+% A free parameter without any curvature (EstimOpt.BLimit) has been taken out
+% of BActive and of Results.hess by the module. It counts in D.NFree and in the
+% number of parameters without a standard error.
 
 if nargin < 3 || isempty(W)
     W = 1;
@@ -69,8 +74,26 @@ else
     J = 'not available for this model';
 end
 
+if HessEstFix == 0 && ~ischar(J)
+    H = full(getField(Results,'hess'));
+    Jfree = J;
+    if size(Jfree,2) == numel(BActive) && size(Jfree,2) ~= size(H,1)
+        Jfree = Jfree(:,BActive(:) ~= 0);
+    end
+    if size(Jfree,2) == size(H,1) && norm(H-Jfree'*Jfree,'fro') <= 1e-8*norm(H,'fro')
+        J = 'not applicable - the reported standard errors are BHHH (user-supplied Hessian of the optimizer)';
+    end
+end
+
 [D,TailRows] = hessianDiagnostics(getField(Results,'hess'),getField(Results,'ihess'), ...
     getField(Results,'g'),J,BActive,label);
+
+BLimit = optField(EstimOpt,'BLimit',[]);
+if numel(BLimit) == numel(BActive) && any(BLimit(:) == 1) && isfinite(D.NNonFiniteSE)
+    D.NFree = D.NFree + sum(BLimit(:) == 1);
+    D.NNonFiniteSE = D.NNonFiniteSE + sum(BLimit(:) == 1);
+    TailRows{strcmp(TailRows(:,1),'Parameters without SE'),2} = sprintf('%d',D.NNonFiniteSE);
+end
 
 if nargin >= 6 && ~isempty(robustApplied) && robustApplied
     D.Note = 'model-based covariance (inverse Hessian), not the reported robust standard errors';
