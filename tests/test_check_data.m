@@ -226,6 +226,7 @@ end
 function [txt,out,id] = withWarning(fun)
 lastwarn('');
 [txt,out] = evalc('fun()');
+txt = regexprep(txt,'\s+',' '); % MATLAB breaks the text of a warning at the width of the command window, which changes during a session
 [~,id] = lastwarn;
 end
 

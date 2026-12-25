@@ -56,6 +56,7 @@ assert(isempty(unknown) && isempty(txt));
 [~,short] = shortList(); %#ok<ASGLU> % dceOptionNames returns seven names until short is cleared
 assert(numel(dceOptionNames('EstimOpt')) == 4);
 [txt,unknown] = evalc('dceCheckOptions(struct(''Y'',1,''MissingInd'',0,''TIMES'',1,''xa'',1),struct(''NP'',1,''NObs'',1,''OutputLogFileAuto'',''x'',''NAltMissInd'',1,''HesEstFix'',1))');
+txt = regexprep(txt,'\s+',' '); % MATLAB breaks the text of a warning at the width of the command window
 assert(isequal(unknown,{'EstimOpt.HesEstFix';'INPUT.xa'}) && count(txt,' is not a') == 2 && contains(txt,'did you mean HessEstFix?'),'a list that is older than the code: %s',strjoin(unknown',', '));
 clear short
 assert(numel(dceOptionNames('EstimOpt')) > 100);
@@ -115,7 +116,7 @@ for k = 1:size(cleaners,1)
     end
     E1 = E0; E1.HesEstFix = 1; I1 = I; I1.xa = I.Xa;
     lastwarn('');
-    [txt,~,R1,Eo] = evalc('f(I1,E1)');
+    [txt,~,R1,Eo] = evalc('f(I1,E1)'); txt = regexprep(txt,'\s+',' ');
     assert(count(txt,'did you mean HessEstFix?') == 1 && count(txt,'did you mean Xa?') == 1,'%s: no warning for misspelt fields.',name);
     assert(isequal(R1.(cleaners{k,3}).LL,R0.(cleaners{k,3}).LL) && Eo.HessEstFix == 0 && Eo.HesEstFix == 1,'%s: the warning changed something.',name);
     E1.Display = 0;
