@@ -128,7 +128,7 @@ for k = 1:size(cleaners,1)
     lastwarn('');
     [txt,~,R1,Eo] = evalc('f(I1,E1)'); txt = regexprep(txt,'\s+',' ');
     assert(count(txt,'did you mean HessEstFix?') == 1 && count(txt,'did you mean Xa?') == 1,'%s: no warning for misspelt fields.',name);
-    assert(isequal(R1.(cleaners{k,3}).LL,R0.(cleaners{k,3}).LL) && Eo.HessEstFix == 0 && Eo.HesEstFix == 1,'%s: the warning changed something.',name);
+    assert(isequal(R1.(cleaners{k,3}).LL,R0.(cleaners{k,3}).LL) && Eo.HessEstFix == 5 && Eo.HesEstFix == 1,'%s: the warning changed something.',name);
     E1.Display = 0;
     txt = evalc('f(I1,E1);');
     assert(~contains(txt,'did you mean'),'%s: warning although Display = 0.',name);

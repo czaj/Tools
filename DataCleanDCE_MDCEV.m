@@ -252,8 +252,8 @@ if isfield(EstimOpt,'NumGrad') == 0 || ~isscalar(EstimOpt.NumGrad) || (EstimOpt.
 end
 
 if ~isfield(EstimOpt,'HessEstFix') || ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,[0 1 2 3 5])
-    dceWarnOptionValue(EstimOpt,'HessEstFix',0); % only when a value was given
-    EstimOpt.HessEstFix = 0; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian 3 - use numerical Hessian, 5 - central differences of the analytical gradient
+    dceWarnOptionValue(EstimOpt,'HessEstFix',5); % only when a value was given
+    EstimOpt.HessEstFix = 5; % 5 = central differences at the solution of the analytical gradient, or of the log-likelihood where a model has none; 0 = Hessian of the optimizer, 1 = BHHH, 2 = high-precision BHHH, 3 = numerical Hessian
 end
 
 if isfield(EstimOpt,'ApproxHess') == 0 || ~isscalar(EstimOpt.ApproxHess) || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)

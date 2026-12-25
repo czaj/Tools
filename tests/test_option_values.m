@@ -31,7 +31,7 @@ assert(isempty(evalc('dceWarnOptionValue(''text'',''Draws'',6)'))); % never an e
 % values of the wrong type and empty values
 E = struct('NP',5,'Draws',"sobol",'HessEstFix',"3",'NumGrad',[0 1],'RealMin',{{1}},'ApproxHess',[],'eps',[],'NoScalingW',[],'RobustStd',[],'StepTolerance',1e-9);
 [txt,Eo] = evalc('dceCleanOptions(E)');
-assert(isequal(Eo,struct('NP',5,'StepTolerance',1e-9)) && count(txt,'is not a valid value') == 4 && contains(txt,'EstimOpt.Draws = "sobol" is not a valid value - using 6.') && contains(txt,'EstimOpt.HessEstFix = "3" is not a valid value - using 0.'));
+assert(isequal(Eo,struct('NP',5,'StepTolerance',1e-9)) && count(txt,'is not a valid value') == 4 && contains(txt,'EstimOpt.Draws = "sobol" is not a valid value - using 6.') && contains(txt,'EstimOpt.HessEstFix = "3" is not a valid value - using 5.'));
 E = struct('Display','off','Draws',[3 4]);
 [txt,Eo] = evalc('dceCleanOptions(E)');
 assert(isempty(fieldnames(Eo)) && contains(txt,'EstimOpt.Display = ''off'' is not a valid value - using 1.') && contains(txt,'EstimOpt.Draws = [3 4] is not a valid value - using 6.'));
@@ -74,8 +74,8 @@ for k = 1:size(cleaners,1)
     % values that are not allowed
     E = E0; E.NumGrad = 3; E.HessEstFix = cleaners{k,3}; E.ApproxHess = 2; E.RealMin = 9; E.Draws = 9;
     [txt,~,~,Eo] = evalc('f(I,E)');
-    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.Draws == 6,'%s: the values used have changed.',name);
-    expected = {'EstimOpt.NumGrad = 3 is not a valid value - using 0.',sprintf('EstimOpt.HessEstFix = %d is not a valid value - using 0.',cleaners{k,3}), ...
+    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 5 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.Draws == 6,'%s: the values used have changed.',name);
+    expected = {'EstimOpt.NumGrad = 3 is not a valid value - using 0.',sprintf('EstimOpt.HessEstFix = %d is not a valid value - using 5.',cleaners{k,3}), ...
         'EstimOpt.ApproxHess = 2 is not a valid value - using 1.','EstimOpt.RealMin = 9 is not a valid value - using 0.','EstimOpt.Draws = 9 is not a valid value - using 6.'};
     for i = 1:numel(expected)
         assert(count(txt,expected{i}) == 1,'%s: expected once "%s".',name,expected{i});
@@ -87,7 +87,7 @@ for k = 1:size(cleaners,1)
     % a value that is not a scalar is not valid; an empty one means "not given"
     E = E0; E.NumGrad = [0 1]; E.HessEstFix = [];
     [txt,~,~,Eo] = evalc('f(I,E)');
-    assert(count(txt,'EstimOpt.NumGrad = [0 1] is not a valid value - using 0.') == 1 && count(txt,'is not a valid value') == 1 && Eo.NumGrad == 0 && Eo.HessEstFix == 0,'%s: vector and empty values.',name);
+    assert(count(txt,'EstimOpt.NumGrad = [0 1] is not a valid value - using 0.') == 1 && count(txt,'is not a valid value') == 1 && Eo.NumGrad == 0 && Eo.HessEstFix == 5,'%s: vector and empty values.',name);
     E = E0; for n = {'Display','eps','FunctionTolerance','StepTolerance','OptimalityTolerance','NoScalingW','RobustStd'}, E.(n{1}) = []; end
     Iw = I; Iw.W = 2*ones(numel(I.Y),1);
     [txt,Jo,~,Eo,O] = evalc('f(Iw,E)');

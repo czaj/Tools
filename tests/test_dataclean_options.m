@@ -31,16 +31,19 @@ Evector = E0; Evector.NumGrad = [0 1]; Evector.HessEstFix = [1 2]; Evector.Appro
 for f = {@DataCleanDCE,@DataCleanDCE2}
     name = func2str(f{1});
     [~,~,R,Eo,O] = evalc('f{1}(I,E0)');
-    assert(isfinite(R.MNL0.LL) && Eo.Draws == 6 && Eo.NRep == 1024 && Eo.NSdSim == 1e4 && Eo.HessEstFix == 0 && Eo.RobustStd == 0 && Eo.NumGrad == 0,'%s: defaults.',name);
+    assert(isfinite(R.MNL0.LL) && Eo.Draws == 6 && Eo.NRep == 1024 && Eo.NSdSim == 1e4 && Eo.HessEstFix == 5 && Eo.RobustStd == 0 && Eo.NumGrad == 0,'%s: defaults.',name);
+    for h = {1,[],5;0,[],5;1,3,3;0,0,0;1,1,1}' % the Hessian of the standard errors: 5 unless the user gives a value
+        Eh = E0; Eh.NumGrad = h{1}; Eh.HessEstFix = h{2}; [~,~,~,Eo] = evalc('f{1}(I,Eh)'); assert(Eo.HessEstFix == h{3},'%s: HessEstFix %d with NumGrad = %d.',name,Eo.HessEstFix,h{1});
+    end
     assert(strcmp(O.Algorithm,'quasi-newton') && O.SpecifyObjectiveGradient,'%s: default optimizer options.',name);
     assert(abs(R.MNL0.LL-sum(sum(Y,2).*log(sum(Y,2)/(NP*NCT)))) < 1e-5,'%s: MNL0.LL is not the log-likelihood of the observed shares.',name);
     [~,~,~,Eo,O] = evalc('f{1}(I,E)');
     assert(O.StepTolerance == 1e-9 && O.FunctionTolerance == 1e-10 && O.OptimalityTolerance == 1e-8,'%s: tolerances.',name);
     assert(Eo.Draws == 3 && Eo.NRep == 1000 && Eo.NSdSim == 500 && Eo.HessEstFix == 4 && Eo.RealMin == 2,'%s: options given by the user were replaced.',name);
     [~,~,~,Eo,O] = evalc('f{1}(I,Eempty)'); % an empty value counts as not given, one that is not a scalar as not valid
-    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0 && isa(O,'optim.options.Fminunc'),'%s: empty option values.',name);
+    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 5 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0 && isa(O,'optim.options.Fminunc'),'%s: empty option values.',name);
     [~,~,~,Eo] = evalc('f{1}(I,Evector)');
-    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0,'%s: option values that are not scalars.',name);
+    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 5 && Eo.ApproxHess == 1 && Eo.RealMin == 0,'%s: option values that are not scalars.',name);
     % ExpB (exponentiated parameters) is meant for the model of the user, not for the constants-only model
     for expB = {[0;1],[0;0;1]} % as many elements as constants, another number of them
         Eexp = E0; Eexp.ExpB = expB{1};
@@ -129,7 +132,9 @@ for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     name = func2str(f{1});
     [txt,~,R,Eo] = evalc('f{1}(I,E0)');
     assert(~contains(txt,'Warning'),'%s: message about the constants-only model: %s',name,txt);
-    assert(isfinite(R.MDCEV0.LL) && Eo.Draws == 6 && Eo.NSdSim == 1e4 && Eo.Profile == 1 && Eo.HessEstFix == 0,'%s: defaults.',name);
+    assert(isfinite(R.MDCEV0.LL) && Eo.Draws == 6 && Eo.NSdSim == 1e4 && Eo.Profile == 1 && Eo.HessEstFix == 5,'%s: defaults.',name);
+    Eh = E0; Eh.NumGrad = 1; [~,~,~,Eo] = evalc('f{1}(I,Eh)'); assert(Eo.HessEstFix == 5,'%s: HessEstFix %d with a numerical gradient.',name,Eo.HessEstFix);
+    Eh.HessEstFix = 0; [~,~,~,Eo] = evalc('f{1}(I,Eh)'); assert(Eo.HessEstFix == 0,'%s: HessEstFix = 0 was replaced.',name);
     [~,~,R,Eo,O] = evalc('f{1}(I,E)');
     assert(isfinite(R.MDCEV0.LL) && O.StepTolerance == 1e-9,'%s: StepTolerance.',name);
     assert(Eo.Draws == 3 && Eo.NSdSim == 500 && Eo.Profile == 2,'%s: options given by the user were replaced.',name);
@@ -140,7 +145,7 @@ for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     assert(failed && contains(txt,'INPUT.Xu has incorrect length') && count(txt,'incorrect length') == 1,'%s: message for a field of wrong length.',name);
     Eempty = E0; Eempty.NumGrad = []; Eempty.HessEstFix = []; Eempty.ApproxHess = []; Eempty.RealMin = []; Eempty.ConstVarActive = [];
     [~,~,~,Eo] = evalc('f{1}(I,Eempty)');
-    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 0 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0,'%s: empty option values.',name);
+    assert(Eo.NumGrad == 0 && Eo.HessEstFix == 5 && Eo.ApproxHess == 1 && Eo.RealMin == 0 && Eo.ConstVarActive == 0,'%s: empty option values.',name);
     % the whole budget spent on one good: price*quantity may exceed the budget by rounding, which is not an expenditure above the budget
     K = I; r = find(K.Y > 0,1); K.I(r) = K.Y(r)*K.priceMat(r)*(1-eps);
     [~,~,R] = evalc('f{1}(K,E0)');

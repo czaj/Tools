@@ -98,11 +98,13 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt)
 %     HaltonSkip, HaltonLeap  0 for Sobol draws (1 otherwise), 0
 %     Seed1, Seed2    179424673, 7521436817
 %     NumGrad         0    analytical gradient (1: numerical)
-%     HessEstFix      0    how the Hessian for the standard errors is
-%                          obtained: 0 from the optimizer, 1 BHHH, 2 BHHH
-%                          with numerical scores of high precision,
-%                          3 numerical, 4 analytical, 5 central differences
-%                          of the analytical gradient
+%     HessEstFix      5    how the Hessian for the standard errors is
+%                          obtained: 5 central differences at the solution,
+%                          of the analytical gradient or, where a model has
+%                          none, of the log-likelihood; 3 numerical (slower,
+%                          with extrapolation), 4 analytical, 0 from the
+%                          optimizer, 1 BHHH, 2 BHHH with numerical scores
+%                          of high precision
 %     RobustStd       0    no robust (sandwich) standard errors
 %     RealMin         0    1: probabilities are not allowed to fall below
 %                          realmin; 2 and 3: further safeguards in the
@@ -413,8 +415,8 @@ if isfield(EstimOpt,'NumGrad') == 0 || ~isscalar(EstimOpt.NumGrad) || (EstimOpt.
 end
 
 if isfield(EstimOpt,'HessEstFix') == 0 || ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,0:5)
-    dceWarnOptionValue(EstimOpt,'HessEstFix',0); % only when a value was given
-    EstimOpt.HessEstFix = 0; % 0 = use optimization Hessian, 1 = BHHH, 2 = high-precision BHHH, 3 = numerical Hessian, 4 = analytical Hessian, 5 = central differences of the analytical gradient (MNL, MXL, HMNL, HMXL, MIMIC)
+    dceWarnOptionValue(EstimOpt,'HessEstFix',5); % only when a value was given
+    EstimOpt.HessEstFix = 5; % 5 = central differences at the solution of the analytical gradient, or of the log-likelihood where a model has none; 0 = Hessian of the optimizer, 1 = BHHH, 2 = high-precision BHHH, 3 = numerical Hessian, 4 = analytical Hessian (MNL, MXL)
 end
 
 if isfield(EstimOpt,'ApproxHess') == 0 || ~isscalar(EstimOpt.ApproxHess) || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)

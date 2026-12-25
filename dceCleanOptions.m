@@ -21,7 +21,7 @@ for name = {'Display','RobustStd','NoScalingW','eps','FunctionTolerance','StepTo
         EstimOpt = rmfield(EstimOpt,name{1});
     end
 end
-numbers = {'Display',1;'NumGrad',0;'HessEstFix',0;'ApproxHess',1;'RealMin',0;'ConstVarActive',0;'Draws',6}; % with their defaults
+numbers = {'Display',1;'NumGrad',0;'HessEstFix',5;'ApproxHess',1;'RealMin',0;'ConstVarActive',0;'Draws',6}; % with their defaults
 for i = 1:size(numbers,1)
     name = numbers{i,1};
     if ~isfield(EstimOpt,name)
