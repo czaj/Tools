@@ -89,5 +89,33 @@ Jt = [ones(11,1), exp(c(3)*xd), c(2)*xd.*exp(c(3)*xd)];
 assert(max(max(abs(jacobianest(@(c) c(1)+c(2)*exp(c(3)*xd),c)-Jt))) < 1e-9);
 assert(abs(derivest(@(x) exp(x),1)-exp(1)) < 1e-12 && abs(derivest(@(x) sin(x).*x.^2,2,'deriv',2)-(2*sin(2)+8*cos(2)-4*sin(2))) < 1e-9);
 
+%% 5. NaN or Inf at the largest steps, the floor at the next ones; second derivative with a floor
+x0 = 1.2; d1 = -800*(x0-1)+3;
+for far = [NaN -Inf Inf]
+    f = @(x) outside(max(-400*(x-1).^2+3*x,-1000),abs(x-x0) > 30,far); % the two largest of the 26 steps are not finite, the next four are flat
+    d = derivest(f,x0,'deriv',1,'vectorized','no','methodorder',2);
+    dj = jacobianest(f,x0);
+    assert(abs(d-d1) < 1e-6*abs(d1) && abs(dj-d1) < 1e-6*abs(d1),'%g outside the flat part: derivest %g, jacobianest %g instead of %g.',far,d,dj,d1);
+end
+f = @(x) max(-(x-2020).^2/(2*0.05^2),-35)-1e5; % 40000 standard deviations from 0
+d2 = derivest(f,2020,'deriv',2,'vectorized','no');
+assert(abs(d2+400) < 1e-4,'Second derivative of a function with a floor: %g instead of -400.',d2);
+
+%% 6. a normal regression with a constant and a slope that are large relative to the noise. The steps found for the
+% first derivatives, at which nearly all observations are at the floor, must not be used for the mixed derivatives
+for seed = [7 19 24 34 49]
+    rng(seed); n = 40; x = randn(n,1); y = 2000 + 300*x + randn(n,1); X = [ones(n,1),x];
+    b = X\y; e = y - X*b; s = sqrt(mean(e.^2)); th = [b;log(s)];
+    Ht = [X'*X/s^2, 2*X'*e/s^2; 2*e'*X/s^2, 2*sum(e.^2)/s^2]; se = sqrt(diag(inv(Ht)));
+    for flo = [0 eps realmin]
+        H = hessian(@(t) -sum(log(max(exp(-((y-X*t(1:2))/exp(t(3))).^2/2)/sqrt(2*pi)/exp(t(3)),flo))),th);
+        assert(max(abs(sqrt(diag(inv(H)))./se-1)) < 1e-6,'Regression, data set %d, floor %g: standard errors %s instead of %s.',seed,flo,mat2str(sqrt(diag(inv(H)))',4),mat2str(se',4));
+    end
+end
+
 fprintf('DERIVEST_SATURATION_TESTS_PASS\n');
+end
+
+function y = outside(y,where,value)
+y(where) = value;
 end

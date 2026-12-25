@@ -201,8 +201,10 @@ function [der,errest,finaldelta] = derivest(fun,x0,varargin)
 %   returned the derivative 0 and the largest step. Now the largest steps at
 %   which the function has one and the same finite value on both sides of x0
 %   are left out, if there are two or more of them and the function is not
-%   constant at all steps, and as many smaller steps are added. Without
-%   such steps the computation is the original one, to the last bit.
+%   constant at all steps, and as many smaller steps are added. Still larger
+%   steps at which the function is NaN or Inf are left out with them. Without
+%   steps with one and the same value on both sides the computation is the
+%   original one, to the last bit.
 
 par.DerivativeOrder = 1;
 par.MethodOrder = 4;
@@ -388,7 +390,7 @@ for i = 1:n
     
     % Tools modification: leave out the largest steps at which the
     % function is saturated (see the header) and add smaller ones
-    if isempty(par.FixedStep) && ismember(par.DerivativeOrder,[1 3])
+    if isempty(par.FixedStep)
       nsat = saturatedsteps(f_plusdel,f_minusdel);
       if nsat > 0
         deltax = delta(end)*par.StepRatio.^(-(1:nsat)');
@@ -511,14 +513,21 @@ end % mainline end
 % subfunction - saturated steps (Tools modification)
 % ============================================
 function nsat = saturatedsteps(f_plus,f_minus)
-% number of the largest steps (the first elements) at which the function
-% has one and the same finite value on both sides of x0. Returns 0 if that
-% holds at the largest step only, or at all steps (a constant function)
+% number of the largest steps (the first elements) that are left out: those
+% at which the function has one and the same finite value on both sides of
+% x0, and the steps before them at which it is not finite. Returns 0 if there
+% is no more than one step with the same value on both sides, or if there are
+% no other steps with finite values (a constant function)
 f_plus = f_plus(:);
 f_minus = f_minus(:);
-nsat = find(~(f_plus == f_minus & f_plus == f_plus(1) & isfinite(f_plus)),1) - 1;
-if isempty(nsat) || nsat < 2
-  nsat = 0;
+nsat = 0;
+first = find(isfinite(f_plus) & isfinite(f_minus),1);
+if ~isempty(first)
+  same = f_plus(first:end) == f_plus(first) & f_minus(first:end) == f_plus(first);
+  nsame = find(~same,1) - 1;
+  if ~isempty(nsame) && nsame > 1
+    nsat = first - 1 + nsame;
+  end
 end
 
 end % saturatedsteps

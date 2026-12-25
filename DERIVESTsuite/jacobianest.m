@@ -81,8 +81,10 @@ function [jac,err] = jacobianest(fun,x0,BActive)
 %    fun, the largest steps at which it has one and the same finite value on
 %    both sides of x0 are left out, if there are two or more of them and the
 %    element is not constant at all steps, and as many smaller steps are
-%    used instead. For the elements without such steps the computation is
-%    the original one, to the last bit.
+%    used instead. Still larger steps at which the element is NaN or Inf are
+%    left out with them. For the elements without steps with one and the
+%    same value on both sides the computation is the original one, to the
+%    last bit.
 
 % save tmp2
 
@@ -138,7 +140,10 @@ for ii = 1:numel(active_idx)
   % evaluate at each step, centered around x0_i
   % difference to give a second order estimate
   fdel = zeros(n,nsteps);
-  nsat = zeros(n,1); % Tools modification: number of saturated steps, see below
+  nsat = zeros(n,1); % Tools modification: number of steps to leave out, see below
+  nsame = zeros(n,1);
+  fsat = NaN(n,1);
+  sat = true(n,1);
   for j = 1:nsteps
     fplus = fun(swapelement(x0,i,x0_i + delta(j)));
     fminus = fun(swapelement(x0,i,x0_i - delta(j)));
@@ -147,19 +152,20 @@ for ii = 1:numel(active_idx)
     fdel(:,j) = fdif(:);
     
     % Tools modification: count, for each element of fun, the largest
-    % steps at which it has one and the same finite value on both sides
-    if j == 1
-      fsat = fplus(:);
-      sat = isfinite(fsat);
-    end
-    sat = sat & fplus(:) == fsat & fminus(:) == fsat;
+    % steps at which it has one and the same finite value (fsat) on both
+    % sides, and the steps before them at which it is not finite
+    first = isnan(fsat) & isfinite(fplus(:)) & isfinite(fminus(:));
+    fsat(first) = fplus(first);
+    same = fplus(:) == fsat & fminus(:) == fsat;
+    sat = sat & (same | isnan(fsat));
     nsat = nsat + sat;
+    nsame = nsame + (sat & same);
   end
   
-  % Tools modification: an element that is saturated at the two or more
-  % largest steps, but not at all steps, does not use these steps (see
-  % the header); as many smaller steps are evaluated instead
-  nsat(nsat < 2 | nsat == nsteps) = 0;
+  % Tools modification: an element with one and the same value at two or
+  % more of these steps, but not at all steps, does not use them (see the
+  % header); as many smaller steps are evaluated instead
+  nsat(nsame < 2 | nsat == nsteps) = 0;
   if any(nsat)
     nextra = max(nsat);
     delta = [delta,delta(nsteps)*StepRatio.^(-(1:nextra))];

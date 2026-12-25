@@ -52,6 +52,22 @@ function [hess,err] = hessian(fun,x0)
 % e-mail: woodchips@rochester.rr.com
 % Release: 1.0
 % Release date: 2/10/2007
+%
+% Modified in the Tools repository (github.com/czaj/Tools), December 2026.
+% The changes are marked "Tools modification" in the code below. They
+% concern functions such as a log-likelihood with a floor,
+% sum(log(max(p,realmin))), which are smooth near x0 and constant, or
+% constant in most of their terms, far from it.
+% 1. The mixed partials use the steps that gradest found best for the first
+%    derivatives. Such a step can lie where most terms of the sum are at the
+%    floor and the others are linear in the step. The sign of it is a second
+%    difference at this step that is far from the second derivative. The step
+%    found for the second derivative is then used instead.
+% 2. Two parameters moved together can reach the floor although each of them
+%    alone does not. If the predicted error of a mixed partial exceeds 1e-5
+%    of sqrt(hess(i,i)*hess(j,j)), six smaller steps are tried, and an
+%    estimate with a predicted error at least 100 times smaller is used.
+% Otherwise the result is the original one, to the last bit.
 
 % parameters that we might allow to change
 params.StepRatio = 2.0000001;
@@ -71,7 +87,7 @@ nx = length(x0);
 
 % get the diagonal elements of the hessian (2nd partial
 % derivatives wrt each variable.)
-[hess,err] = hessdiag(fun,x0);
+[hess,err,stepsize2] = hessdiag(fun,x0); % Tools modification: third output
 
 % form the eventual hessian matrix, stuffing only
 % the diagonals for now.
@@ -85,6 +101,20 @@ end
 % get the gradient vector. This is done only to decide
 % on intelligent step sizes for the mixed partials
 [grad,graderr,stepsize] = gradest(fun,x0);
+
+% Tools modification: is the second difference at these steps what the second
+% derivative says, apart from rounding errors in both of them?
+f0 = fun(x0);
+for i = 1:nx
+  fplus = fun(x0 + swap2(zeros(sx),i,stepsize(i),i,stepsize(i)));
+  fminus = fun(x0 - swap2(zeros(sx),i,stepsize(i),i,stepsize(i)));
+  diff2 = fplus + fminus - 2*f0;
+  tol = (0.5*abs(hess(i,i)) + err(i,i))*stepsize(i)^2 + ...
+    1000*eps(max(abs([fplus,fminus,f0])))*max(1,stepsize(i)/stepsize2(i))^2;
+  if ~(abs(diff2 - hess(i,i)*stepsize(i)^2) <= tol)
+    stepsize(i) = min(stepsize(i),stepsize2(i));
+  end
+end
 
 % Get params.RombergTerms+1 estimates of the upper
 % triangle of the hessian matrix
@@ -108,6 +138,27 @@ for i = 2:nx
     
     % Romberg extrapolation step
     [hess(i,j),err(i,j)] =  rombextrap(params.StepRatio,dij,[2 4]);
+    
+    % Tools modification: smaller steps if the predicted error is large
+    if ~(err(i,j) <= 1e-5*sqrt(abs(hess(i,i)*hess(j,j)))) && hess(i,i)*hess(j,j) ~= 0
+      nmore = 6;
+      err1 = err(i,j);
+      dij = [dij;zeros(nmore,1)];
+      for k = (length(dij)-nmore+1):length(dij)
+        h = params.StepRatio^(1-k)*stepsize([i,j]);
+        dij(k) = (fun(x0 + swap2(zeros(sx),i,h(1),j,h(2))) + ...
+          fun(x0 + swap2(zeros(sx),i,-h(1),j,-h(2))) - ...
+          fun(x0 + swap2(zeros(sx),i,h(1),j,-h(2))) - ...
+          fun(x0 + swap2(zeros(sx),i,-h(1),j,h(2))))/4/prod(h);
+      end
+      for k = 1:nmore
+        [hessk,errk] = rombextrap(params.StepRatio,dij(k+(1:length(dij)-nmore)),[2 4]);
+        if (errk < min(err(i,j),err1/100) || isnan(err(i,j))) && any(dij(k+(1:length(dij)-nmore)) ~= 0)
+          hess(i,j) = hessk;
+          err(i,j) = errk;
+        end
+      end
+    end
     hess(j,i) = hess(i,j);
     err(j,i) = err(i,j);
   end

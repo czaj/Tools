@@ -177,7 +177,7 @@ matlab -batch "addpath(genpath('C:\path\to\Tools')); addpath(genpath('C:\path\to
 
 | Component | Author | Used by the packages | Licence |
 |---|---|---|---|
-| `DERIVESTsuite/` | John D'Errico (MATLAB File Exchange, submission 13490) | `jacobianest`, `hessian` (DCE, CDM, DistFit, BoxCox), `waldtestx` | `DERIVESTsuite/license.txt` (BSD). `derivest.m` and `jacobianest.m` are modified, see below |
+| `DERIVESTsuite/` | John D'Errico (MATLAB File Exchange, submission 13490) | `jacobianest`, `hessian` (DCE, CDM, DistFit, BoxCox), `waldtestx` | `DERIVESTsuite/license.txt` (BSD). `derivest.m`, `jacobianest.m` and `hessian.m` are modified, see below |
 | `cprintf.m` | Yair Altman | all packages | statement in the file |
 | `rgb.m` | Kristján Jónasson | all packages | none stated in the file |
 | `nearestSPD.m` | John D'Errico (MATLAB File Exchange; the file itself names only the method of Higham) | CDM | none stated in the file |
@@ -191,10 +191,13 @@ matlab -batch "addpath(genpath('C:\path\to\Tools')); addpath(genpath('C:\path\to
 
 ### Changes to DERIVESTsuite
 
-`DERIVESTsuite/derivest.m` (used by `gradest`, `hessdiag` and `hessian`) and `DERIVESTsuite/jacobianest.m` are not the files of the original suite. The changes are marked "Tools modification" in the code and described in the two file headers:
+`DERIVESTsuite/derivest.m` (used by `gradest`, `hessdiag` and `hessian`), `DERIVESTsuite/jacobianest.m` and `DERIVESTsuite/hessian.m` are not the files of the original suite. The changes are marked "Tools modification" in the code and described in the file headers:
 
 1. `jacobianest(fun,x0,BActive)` has a third argument: the columns of the parameters with `BActive = 0` are not computed.
-2. Steps at which the function is saturated are left out. The suite evaluates the function at up to 100 times the parameter away from it. A function with a floor or a limit, such as `log(max(p,realmin))` or the likelihood of a latent class model far from one class, has one and the same value on both sides there. The central differences of such steps are exactly 0, the estimate extrapolated from four of them is 0 with a predicted error of 0, and the rule of the suite (take the estimate with the lowest predicted error) returned it: scores of exactly 0 from `jacobianest` (`HessEstFix = 2`: wrong BHHH standard errors), and from `hessian` mixed second derivatives of exactly 0 (`HessEstFix = 3`: standard errors as if the parameters were not correlated). Now the largest steps at which the function has the same finite value on both sides are not used, if there are at least two of them and the function is not constant at all steps, and as many smaller steps are used instead. For a function without such steps every result is identical to that of the original files. `tests/test_derivest_saturation.m` has the cases.
+2. Steps at which the function is saturated are left out. The suite evaluates the function at up to 100 times the parameter away from it. A function with a floor or a limit, such as `log(max(p,realmin))` or the likelihood of a latent class model far from one class, has one and the same value on both sides there. The central differences of such steps are exactly 0, the estimate extrapolated from four of them is 0 with a predicted error of 0, and the rule of the suite (take the estimate with the lowest predicted error) returned it: scores of exactly 0 from `jacobianest` (`HessEstFix = 2`: wrong BHHH standard errors), and from `hessian` mixed second derivatives of exactly 0 (`HessEstFix = 3`: standard errors as if the parameters were not correlated). Now the largest steps at which the function has the same finite value on both sides are not used, if there are at least two of them and the function is not constant at all steps, and as many smaller steps are used instead; still larger steps at which the function is `NaN` or `Inf` are left out with them.
+3. `hessian` computes the mixed second derivatives with the steps that `gradest` found best for the first derivatives. In a sum with a floor such a step can lie where most terms are already at the floor, or two parameters moved together can reach it. A step at which the second difference is far from the second derivative is now replaced by the step found for the second derivative, and a mixed derivative with a large predicted error is computed again with smaller steps.
+
+For a function without a floor or a limit the results are those of the original files. `tests/test_derivest_saturation.m` has the cases.
 
 The suite is distributed through the MATLAB Central File Exchange under a BSD licence with two conditions (copyright 2014, John D'Errico), which allows the redistribution of modified versions when the copyright notice and the licence text are kept: `DERIVESTsuite/license.txt`.
 
