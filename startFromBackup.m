@@ -147,11 +147,11 @@ end
 end
 
 function E = withoutOptions(E,kind)
-% 'optimizer': without the options that change nothing but the way to the maximum and what is printed on it.
+% 'optimizer': without the options that change nothing but the start, the way to the maximum and what is printed on it.
 % 'technical': also without those of the draws, the standard errors and the output. What is left is the model.
 names = fieldnames(E);
 out = ismember(names,{'UseBackup','ContinuedFile','Display','eps','MaxAbsB','StopOnExtremeB','ProgressOutputFcn', ...
-    'HybridOptimize','HybridStartHessian','SpikeStart'}) | ~cellfun(@isempty,regexp(names,'^EM|Tolerance$','once'));
+    'HybridOptimize','HybridStartHessian','SpikeStart','StartMatFull'}) | ~cellfun(@isempty,regexp(names,'^EM|Tolerance$','once'));
 if strcmp(kind,'technical')
     out = out | ismember(names,{'NumGrad','ApproxHess','HessEstFix','RobustStd','RealMin','ConstVarActive','GPU','Draws','NRep','SobolLayout', ...
         'Seed1','Seed2','Drawskeep','NSdSim','EffectiveMoments','ImportanceSampling','Scores','ClassScores','R2type','NoOutput','NoSigRows', ...

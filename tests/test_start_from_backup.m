@@ -61,9 +61,11 @@ for i = 1:size(c,1)
 end
 evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')');
 [~,used] = evalc('startFromBackup(again,3,''mine'',struct(''GMXL_d'',struct(''bhat'',[b;1])),data)'); assert(isequal(used,b),'Second run of GMXL, which adds the fixed gamma to bhat.');
-% ... also when the functions were cleared from the memory between the runs
+% ... also when the functions were cleared from the memory between the runs, and when the starting values are a matrix with one column for each respondent
 evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); clear startFromBackup keepBackup
 [~,used] = evalc('startFromBackup(again,3,''mine'',R,data)'); assert(isequal(used,b),'Second run after clear functions.');
+local = spec; local.StartMatFull = 0; evalc('startFromBackup(local,3,''GWMNL'',struct,data)'); keepBackup([b b]); local.StartMatFull = 1;
+[~,used] = evalc('startFromBackup(local,{[3 2]},''GWMNL'',struct(''GWMNL'',struct(''bhat'',[b b])),data)'); assert(isequal(used,[b b]),'Second run of GWMNL with StartMatFull = 1.');
 % ... and it replaces the results file of the first run (the name that writeResultsXlsx has noted) if nothing but settings of the optimizer differs
 path = 'C:\out\x(1).xlsx';
 way = spec; way.StepTolerance = 1e-9; way.FunctionTolerance = 1e-9; way.OptimalityTolerance = 1e-9; way.eps = 1e-9; way.MaxAbsB = 5; way.Display = 0;
