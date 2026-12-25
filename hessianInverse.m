@@ -3,6 +3,22 @@ function [iH, diagnostics] = hessianInverse(H, label, forInference)
 
 % DCE requests covariance of a negative log-likelihood on free parameters.
 % Other callers can still request the historical general matrix inverse.
+%
+% With forInference = true a covariance matrix is returned only when the
+% curvature is numerically positive, otherwise NaN and the warning
+% hessianInverse:InvalidInference. The Hessians of DCE are finite differences:
+% for parameters that are not identified (a constant for every alternative,
+% dummies for all categories) the eigenvalue that should be 0 is a small number
+% of either sign. It is therefore judged against the curvature of the parameters
+% themselves: diagnostics.minScaledEig is the smallest eigenvalue of the Hessian
+% scaled to a unit diagonal, which does not depend on the units of the
+% variables. Up to 1e-8 it cannot be told from 0. From there to 1e-6 lie
+% identified models with nearly collinear variables (a constant and the year of
+% the survey), but also some that are not identified, when the Hessian comes from
+% the optimizer: they get the warning hessianInverse:IllConditioned, and
+% hessianDiagnostics, which has the scores, tells the two apart. A parameter
+% whose own curvature is below 1e-20 of the largest one has none: that is less
+% than variables in units from 1e-5 to 1e5 can make, and what rounding leaves.
 if nargin < 3, forInference = false; end
 if nargin < 2 || isempty(label)
     label = 'Hessian';
@@ -18,7 +34,10 @@ diagnostics = struct( ...
     'usedPinv', false, ...
     'method', '');
 
-if forInference, diagnostics.ValidInference = false; end
+if forInference
+    diagnostics.ValidInference = false;
+    diagnostics.minScaledEig = NaN;
+end
 
 if isempty(H)
     iH = H;
@@ -49,10 +68,19 @@ diagnostics.isIllConditioned = diagnostics.rank < n || diagnostics.rcond < 1e-12
 if forInference
     iH = NaN(n);
     diagnostics.method = 'invalid-curvature';
-    if diagnostics.isSymmetric && diagnostics.rank == n && diagnostics.rcond > eps
-        [R,flag] = chol((H+H')/2);
+    s = 1./sqrt(max(diag(H),0)); % units in which every parameter has the curvature 1
+    if all(isfinite(s))
+        diagnostics.minScaledEig = min(eig((s*s').*((H+H')/2)));
+    end
+    diagnostics.isIllConditioned = diagnostics.isIllConditioned || ~(diagnostics.minScaledEig > 1e-6);
+    if diagnostics.isSymmetric && diagnostics.minScaledEig > 1e-8 && min(diag(H)) > 1e-20*max(diag(H))
+        units = ones(n);
+        if diagnostics.rcond <= eps
+            units = s*s'; % variables in units that differ by many orders of magnitude
+        end
+        [R,flag] = chol(units.*((H+H')/2));
         if flag == 0
-            covariance = R \ (R' \ eye(n));
+            covariance = units.*(R \ (R' \ eye(n)));
             if all(isfinite(covariance),'all')
                 iH = (covariance+covariance')/2;
                 diagnostics.ValidInference = true;
@@ -63,7 +91,7 @@ if forInference
     if ~diagnostics.ValidInference
         warning('hessianInverse:InvalidInference','%s: free curvature is not numerically positive definite. SEs are unavailable.',label);
     elseif diagnostics.isIllConditioned
-        warning('hessianInverse:IllConditioned','%s: check sensitivity of SEs (rcond=%.3g).',label,diagnostics.rcond);
+        warning('hessianInverse:IllConditioned','%s: check sensitivity of SEs (rcond=%.3g, smallest eigenvalue of the scaled Hessian %.2g).',label,diagnostics.rcond,diagnostics.minScaledEig);
     end
     return
 end

@@ -133,16 +133,21 @@ try
         rot.ReferenceMaxAbsGradient = max(abs(gr));
     end
     H = (H+H')/2;
+    units = ones(nH,1);
+    if all(isfinite(H(:))) && all(isfinite(se)) && rcond(H) <= eps
+        units = se; % variables in units that differ by many orders of magnitude
+        H = (units*units').*H;
+    end
     if any(~isfinite(H(:))) || any(~isfinite(se)) || rcond(H) <= eps || min(eig(H)) <= 0
         rot.Note = 'SE-scaled step unavailable: check the free-parameter curvature and covariance';
         return
     end
     if numel(gr) == nH && all(isfinite(gr))
-        rot.PairedStepSE = max(abs(H\(gv-gr))./se);
+        rot.PairedStepSE = max(abs(H\(units.*(gv-gr)))./(se./units));
     end
-    step = H\gv;
+    step = H\(units.*gv);
     if ~isempty(step)
-        stepSE = abs(step)./se;
+        stepSE = abs(step)./(se./units);
         if any(isfinite(stepSE))
             rot.MaxNewtonStepSE = max(stepSE(isfinite(stepSE)));
             rot.MedianNewtonStepSE = median(stepSE(isfinite(stepSE)));

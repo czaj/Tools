@@ -63,8 +63,8 @@ The list covers the code written for this library. `help <function>` shows the h
 |---|---|
 | `numdiff` | Forward or central finite-difference Jacobian, with fixed parameters skipped (`BActive`). |
 | `hessianFromGradient` | Hessian as central differences of an analytical gradient. |
-| `hessianInverse` | Inverse of a Hessian with diagnostics (rank, conditioning, method). With the third argument `true` it returns a covariance matrix only if the Hessian is numerically positive definite, otherwise `NaN` and a warning. |
-| `hessianDiagnostics`, `dceHessDiagnostics` | Quality checks of the covariance matrix of an estimate (among them the ratio of BHHH to Hessian standard errors and the smallest eigenvalue). |
+| `hessianInverse` | Inverse of a Hessian with diagnostics (rank, conditioning, method). With the third argument `true` it returns a covariance matrix only if the Hessian is numerically positive definite, otherwise `NaN` and a warning. The decision does not depend on the units of the variables: the smallest eigenvalue of the Hessian scaled to a unit diagonal (`minScaledEig`) has to be above 1e-8, and below 1e-6 there is a warning to check the standard errors. |
+| `hessianDiagnostics`, `dceHessDiagnostics` | Quality checks of the covariance matrix of an estimate (among them the ratio of BHHH to Hessian standard errors and the smallest eigenvalue). They also compare the Hessian with the scores: `Identified` is `false`, with the warning `hessianInverse:InvalidInference`, when the likelihood does not change along a combination of the parameters and the small curvature there is only an error of the finite differences. |
 | `simDiagnostics`, `dceSimDiagnostics` | Checks whether the number of draws is sufficient for the reported estimates. |
 | `outputf` | Output function of the optimizer: prints one line per iteration and keeps the current parameters in the global `B_backup`. |
 | `direcXpnd` | Expands a vector over the free parameters to all parameters, with zeros for the fixed ones. |
