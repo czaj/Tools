@@ -126,7 +126,7 @@ The files go to `EstimOpt.OutputDir`, by default the folder `output` next to the
 | Identifier | Raised when |
 |---|---|
 | `DCE:Data:Dimensions` (error) | `EstimOpt.NAlt`, `NCT` or `NP` is missing or not a positive whole number |
-| `DCE:Data:MissingField`, `DCE:Data:RowCount` (errors) | `INPUT.Y` or `INPUT.Xa` is missing; one of the fields listed above does not have `NAlt*NCT*NP` rows |
+| `DCE:Data:MissingField`, `DCE:Data:RowCount` (errors) | `INPUT.Y` or `INPUT.Xa` is missing; one of the fields listed above, other than `ID`, `CT` and `ALT`, does not have `NAlt*NCT*NP` rows |
 | `DCE:Data:NotNumeric` (error) | a field is a table, a cell array or something else that is not made of numbers |
 | `DCE:Data:MissingInd` (error) | `INPUT.MissingInd` has values other than 0 and 1 |
 | `DCE:Data:YCoding` (error) | `INPUT.Y` has values other than 0, 1 and `NaN`, for example the number of the chosen alternative |
@@ -135,11 +135,13 @@ The files go to `EstimOpt.OutputDir`, by default the folder `output` next to the
 | `DCE:Data:TasksWithoutChoice` | a choice task has no chosen alternative and is not marked as missing: an error when `INPUT.MissingInd` is used, otherwise a warning (the task is treated as not answered, as before) |
 | `DCE:Data:RespondentOrder`, `DCE:Data:TaskOrder`, `DCE:Data:AlternativeOrder` (errors) | `INPUT.ID`, `INPUT.CT` or `INPUT.ALT` is given and does not agree with the order of the rows |
 | `DCE:Data:AlternativeOrder` (warning) | `INPUT.ALT` shows that the alternatives are not in the same order in all choice tasks. The estimates do not depend on it, but the constants-only model takes the alternative from the position of the row, so the log-likelihood at constants and McFadden's pseudo-R2 of all models do |
+| `DCE:Data:RowCount` (warning) | `INPUT.ID`, `CT` or `ALT` does not have one value for every row of the data (`ID` may have one for every respondent): the order of the rows is not checked against it |
+| `DCE:Data:RespondentOrder` (warning) | `EstimOpt.NCT` is 1 and `INPUT.ID` has the same value in several choice tasks: they are treated as choice tasks of different respondents |
 | `DCE:Data:Weights` (error) | `INPUT.W` is `NaN`, infinite or negative for a respondent |
 | `DCE:Data:VariesWithinRespondent` (warning) | `INPUT.Xc`, `Xstr`, `Xmea`, `Xmea_exp`, `Xt` or `W`, which are read from the first row of each respondent that is used (the first choice task with an answer), have another value in a later row that is used |
 | `DCE:Data:XaNotFinite` (warning) | `INPUT.Xa` has `NaN` or `Inf` in a row that is used |
 
-For `DataCleanDCE_MDCEV` and `DataCleanVCE`, whose `INPUT.Y` holds quantities, `INPUT.priceMat` and `INPUT.I` are required too, `DCE:Data:YCoding` means a negative quantity, `DCE:Data:TasksWithoutChoice` (always an error) a choice task without a positive quantity, which MDCEV and MMDCEV do not support, `DCE:Data:AlternativeOrder` is always an error (these models have parameters for each position), and `DCE:Data:Budget` means an expenditure above the budget. `DCE:Data:MultipleChoices` and the two last warnings do not apply.
+For `DataCleanDCE_MDCEV` and `DataCleanVCE`, whose `INPUT.Y` holds quantities, `INPUT.priceMat` and `INPUT.I` are required too, `DCE:Data:YCoding` means a negative quantity, `DCE:Data:TasksWithoutChoice` (always an error) a choice task without a positive quantity, which MDCEV and MMDCEV do not support, `DCE:Data:AlternativeOrder` is always an error (these models have parameters for each position), and so is an identifier with another number of elements, and `DCE:Data:Budget` means an expenditure above the budget. `DCE:Data:MultipleChoices` and the warnings about `NCT = 1`, about variables that differ between the rows of a respondent and about `INPUT.Xa` do not apply.
 
 ## Defaults set by `DataCleanDCE`
 

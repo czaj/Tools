@@ -5,8 +5,8 @@ function test_check_data
 % pass without a message. The part with the DataClean functions needs the
 % DCE package on the path.
 state = warning; restore = onCleanup(@() warning(state)); %#ok<NASGU>
-ids = {'DCE:Data:TasksWithoutChoice','DCE:Data:VariesWithinRespondent','DCE:Data:XaNotFinite'};
-for i = 1:3, warning('on',ids{i}); end
+ids = {'DCE:Data:TasksWithoutChoice','DCE:Data:VariesWithinRespondent','DCE:Data:XaNotFinite','DCE:Data:AlternativeOrder','DCE:Data:RespondentOrder','DCE:Data:RowCount'};
+for i = 1:numel(ids), warning('on',ids{i}); end
 warning('off','backtrace');
 
 NAlt = 3; NCT = 4; NP = 5; N = NAlt*NCT*NP;
@@ -28,6 +28,10 @@ assert(isequal(Io,I) && isempty(lastwarn) && isempty(txt));
 I.ID = "r" + string(ID); I.ALT = categorical(ALT); I.CT = cellstr(num2str(CT));
 Io = dceCheckData(I,E0);
 assert(isequal(Io.ID,ID) && isequal(Io.ALT,ALT) && isequal(Io.CT,CT) && isempty(lastwarn));
+I.ID = num2str(ID,'%03d'); I.ALT = repmat(['a';'b';'c'],NCT*NP,1); Io = dceCheckData(I,E0); % texts in a char array
+assert(isequal(Io.ID,ID) && isequal(Io.ALT,ALT) && isempty(lastwarn),'%s',lastwarn);
+% one identifier for each respondent, as in INPUT.Crds
+I = I0; I.ID = 100+(1:NP)'; assert(isequal(dceCheckData(I,E0),I) && isempty(lastwarn),'%s',lastwarn);
 % missing data as described in the help text of DataCleanDCE
 I = I0; I.Y(1:NAlt) = NaN; I.Y(NAlt+find(I.Y(NAlt+1:2*NAlt) == 0,1)) = NaN; % a task without an answer, an alternative that was not available
 [txt,Io] = evalc('dceCheckData(I,E0)');
@@ -89,7 +93,7 @@ expectError(@() dceCheckData(I,E0),'DCE:Data:TasksWithoutChoice','not marked in 
 I = I0; I.ID = repmat(kron((1:NP)',ones(NAlt,1)),NCT,1); % rows sorted by choice task, respondent, alternative
 expectError(@() dceCheckData(I,E0),'DCE:Data:RespondentOrder','rows 1 to 12');
 I = I0; I.ID = kron([1 2 3 1 5]',ones(NAlt*NCT,1)); expectError(@() dceCheckData(I,E0),'DCE:Data:RespondentOrder','rows 1 to 12 and in rows 37 to 48');
-I = I0; I.ID = ID(1:N-1); expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount','INPUT.ID');
+I = I0; I.ID = repmat(datetime(2026,1,1),N,1); expectError(@() dceCheckData(I,E0),'DCE:Data:NotNumeric','INPUT.ID is a datetime');
 I = I0; I.ID = ID; I.ID(5) = NaN; expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount','missing values');
 I = I0; I.CT = repmat(repmat((1:NCT)',NAlt,1),NP,1); expectError(@() dceCheckData(I,E0),'DCE:Data:TaskOrder','rows 1 to 3');
 I = I0; I.CT = repmat(kron([1 1 2 3]',ones(NAlt,1)),NP,1); expectError(@() dceCheckData(I,E0),'DCE:Data:TaskOrder','two choice tasks of respondent 1');
@@ -106,6 +110,14 @@ end
 I = I0; I.ALT = ALT; I.ALT([13 14]) = I.ALT([14 13]); % another order of the alternatives in one choice task
 [txt,Io,id] = withWarning(@() dceCheckData(I,E0));
 assert(strcmp(id,'DCE:Data:AlternativeOrder') && isequal(Io,I) && contains(txt,'INPUT.ALT in rows 13 to 15 has another order than in rows 1 to 3') && count(txt,'Warning:') == 1);
+E = E0; E.NCT = 1; E.NP = NCT*NP; I = I0; I.ID = ID; I.CT = CT; % choice tasks as independent observations: allowed
+[txt,Io,id] = withWarning(@() dceCheckData(I,E));
+assert(strcmp(id,'DCE:Data:RespondentOrder') && isequal(Io,I) && contains(txt,'INPUT.ID has 5 different values and EstimOpt.NP is 20') && count(txt,'Warning:') == 1);
+for v = {ID(1:N-1),[ID,ID],"r"+string(1:3)} % the models do not read an identifier: one that cannot be used for the check does not stop the estimation
+    I = I0; I.ID = v{1};
+    [txt,Io,id] = withWarning(@() dceCheckData(I,E0));
+    assert(strcmp(id,'DCE:Data:RowCount') && isequal(Io.Y,I0.Y) && isnumeric(Io.ID) && contains(txt,sprintf('INPUT.ID has %d elements',numel(v{1}))) && count(txt,'Warning:') == 1);
+end
 I = I0; I.Y(1:NAlt) = 0; % a task with Y = 0 in all rows, INPUT.MissingInd not used
 [txt,Io,id] = withWarning(@() dceCheckData(I,E0));
 assert(strcmp(id,'DCE:Data:TasksWithoutChoice') && isequal(Io,I) && contains(txt,'1 of 20 choice tasks have no chosen alternative') && count(txt,'Warning:') == 1);
@@ -146,6 +158,9 @@ for name = {'priceMat','I'}
     expectError(@() check(rmfield(Iq,name{1}),E0),'DCE:Data:MissingField',['INPUT.',name{1},' is missing']);
     I = Iq; I.(name{1}) = ones(NP,1); expectError(@() check(I,E0),'DCE:Data:RowCount',['INPUT.',name{1},' has 5 rows']);
 end
+E = E0; E.NCT = 1; E.NP = NCT*NP; % choice tasks as independent observations, which the message on choice tasks without a quantity recommends
+[txt,Io] = evalc('check(Iq,E)'); assert(isequal(Io,Iq) && isempty(txt));
+I = Iq; I.ID = ID(1:N-1); expectError(@() check(I,E0),'DCE:Data:RowCount','INPUT.ID has 59 elements');
 I = Iq; I.ALT = ALT; assert(isequal(check(I,E0),I));
 I.ALT([13 14]) = I.ALT([14 13]); expectError(@() check(I,E0),'DCE:Data:AlternativeOrder','has another order than in rows 1 to 3'); % one profile parameter for each position
 I = Iq; I.Y(4) = -1; expectError(@() check(I,E0),'DCE:Data:YCoding','row 4 with the value -1');
@@ -194,6 +209,12 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     p = reshape(permute(reshape(1:N,NAlt,NCT,NP),[1 3 2]),N,1);
     I = I0; I.Y = I0.Y(p); I.Xa = I0.Xa(p,:); I.ID = ID(p);
     expectError(@() quiet(f{1},I,E0),'DCE:Data:RespondentOrder','INPUT.ID has 3 different values in rows 1 to 9');
+    % choice tasks as independent observations, with the identifier of the respondent
+    I = I0; I.ID = ID; E = E0; E.NCT = 1; E.NP = NP*NCT; [~,Io,R,Eo] = evalc('f{1}(I,E)');
+    assert(Eo.NP == NP*NCT && isequal(Io.ID,ID) && abs(R.MNL0.LL-R0.MNL0.LL) < 1e-6,'%s: INPUT.ID with one choice task per respondent.',name);
+    % one identifier for each respondent, one of whom is removed
+    I = I0; I.ID = 1000+(1:NP)'; I.Y(ID == 5) = NaN; [txt,Io] = evalc('f{1}(I,E0)');
+    assert(isequal(Io.ID,1000+[1:4,6:NP]') && ~contains(txt,'Warning:'),'%s: one identifier for each respondent.',name);
     % a task with Y = 0 in all rows: treated as a task without an answer as before, now with a warning that says so
     I = I0; I.Y(1:NAlt) = 0;
     [txt,Io,~,Eo] = evalc('f{1}(I,E0)');
