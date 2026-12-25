@@ -15,8 +15,8 @@ function H = bhhhHessian(J,W)
 %
 % J'*J, the sum of w^2*g*g', is something else: the middle of the robust
 % (sandwich) covariance matrix. Its inverse was used here until December 2026
-% and gave standard errors that were too small when the weights differ, by a
-% factor of about 1/sqrt(mean(W.^2)) for weights with the mean 1. Without
+% and gave standard errors that were mostly too small when the weights differ, by
+% a factor of about 1/sqrt(mean(W.^2)) for weights with the mean 1. Without
 % weights the two matrices are the same.
 
 W = W(:);

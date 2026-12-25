@@ -8,8 +8,8 @@ MATLAB utilities for choice modelling and statistical inference. Tools is the sh
 
 | Package | What it takes from Tools |
 |---|---|
-| [DCE](https://github.com/czaj/DCE) | `DataCleanDCE` and its variants, draws, Hessian and simulator diagnostics, `genOutput`, `writeResultsXlsx`, numerical derivatives, DERIVESTsuite |
-| [CDM](https://github.com/czaj/CDM) | `genOutput`, `writeResultsXlsx`, `setupDceOutputDefaults`, Hessian helpers, `numdiff`, `pv`, `dstats`, `voung_test`, `nearestSPD`, DERIVESTsuite |
+| [DCE](https://github.com/czaj/DCE) | `DataCleanDCE` and its variants, `startFromBackup`, draws, Hessian and simulator diagnostics, `genOutput`, `writeResultsXlsx`, numerical derivatives, DERIVESTsuite |
+| [CDM](https://github.com/czaj/CDM) | `genOutput`, `writeResultsXlsx`, `setupDceOutputDefaults`, `startFromBackup`, `hessianFromGradient` and the other Hessian helpers, `numdiff`, `pv`, `dstats`, `voung_test`, `nearestSPD`, DERIVESTsuite |
 | [DistFit](https://github.com/czaj/DistFit) | `cprintf`, `rgb`, `numdiff`, `outputf`, `pv`, `CellColumnWidth`, DERIVESTsuite |
 | [BoxCox](https://github.com/czaj/BoxCox) | `cprintf`, `rgb`, `numdiff`, `outputf`, `pv`, `star_sig`, `star_sig_cell`, DERIVESTsuite |
 | [BTtools](https://github.com/czaj/BTtools) | `cprintf`, `rgb`, `outputf` |
@@ -47,7 +47,9 @@ The list covers the code written for this library. `help <function>` shows the h
 | `scanOptionNames` | Finds these names in the source files; used by `dceCheckOptions` and `updateOptionNames`. |
 | `dceWarnOptionValue` | The warning (`DCE:InvalidOptionValue`) of the DataClean functions when they replace a value that is not allowed by the default. |
 | `dceSimulationDefaults` | Defaults of the simulation settings (`Draws`, `NRep`, `HaltonSkip`, `HaltonLeap`, `HaltonShift`, `SobolLayout`, `Seed1`); values given by the user are kept. |
-| `dceWithoutBackup` | Calls a function while the global `B_backup` is empty; the DataClean functions estimate the constants-only model with it, so that it does not start from the estimates of a model estimated earlier in the session. |
+| `startFromBackup` | Starting values of a model from the global `B_backup`, or `[]`: values that the user put there, and values that an estimation left there if the same model is estimated again or `EstimOpt.UseBackup` is 1 (see "Starting values from `B_backup`"). The models of DCE call it. |
+| `keepBackup` | Keeps the current parameters of an estimation in `B_backup`; called by `outputf` and by the algorithms that do not use it. |
+| `dceWithoutBackup` | Calls a function that neither reads nor changes `B_backup`: the constants-only model of the DataClean functions and the auxiliary models that some estimators need for their starting values. |
 | `setupDceOutputDefaults` | Finds the calling script, sets `EstimOpt.OutputDir` (default: the folder `output` next to that script, or in the current folder if no script is found) and starts the text log of the screen output (`EstimOpt.SaveTxtOutput = 0` switches the log off). |
 | `ExtendData` | Pads a data matrix with rows of `NaN` so that every respondent has the same number of rows (choice tasks without an answer, see "Format of the data"). |
 
@@ -63,12 +65,14 @@ The list covers the code written for this library. `help <function>` shows the h
 |---|---|
 | `numdiff` | Forward or central finite-difference Jacobian, with fixed parameters skipped (`BActive`). |
 | `hessianFromGradient` | Hessian as central differences of an analytical gradient. |
+| `hessianFromValues` | Hessian as central differences of the function itself, with steps that follow the curvature, for models without an analytical gradient; about n^2+4n evaluations for n parameters. When the result is not positive definite, `hessian` of DERIVESTsuite is used instead, with a message. |
+| `bhhhHessian` | Hessian from the weighted scores of the observations (BHHH). The weights enter once: an observation with the weight 2 counts as two observations. |
 | `hessianInverse` | Inverse of a Hessian with diagnostics (rank, conditioning, method). With the third argument `true` it returns a covariance matrix only if the Hessian is numerically positive definite, otherwise `NaN` and a warning. The decision does not depend on the units of the variables: the smallest eigenvalue of the Hessian scaled to a unit diagonal (`minScaledEig`) has to be above 1e-8, and below 1e-6 there is a warning to check the standard errors. |
 | `hessianDiagnostics`, `dceHessDiagnostics` | Quality checks of the covariance matrix of an estimate (among them the ratio of BHHH to Hessian standard errors and the smallest eigenvalue). They also compare the Hessian with the scores: `Identified` is `false`, with the warning `hessianInverse:InvalidInference`, when the likelihood does not change along a combination of the parameters and the small curvature there is only an error of the finite differences. |
 | `simDiagnostics`, `dceSimDiagnostics` | Checks whether the number of draws is sufficient for the reported estimates. |
-| `outputf` | Output function of the optimizer: prints one line per iteration and keeps the current parameters in the global `B_backup`. |
+| `outputf` | Output function of the optimizer: prints one line per iteration and keeps the current parameters in the global `B_backup` (see "Starting values from `B_backup`"). |
 | `direcXpnd` | Expands a vector over the free parameters to all parameters, with zeros for the fixed ones. |
-| `sdtri` | Standard deviations of random parameters from a Cholesky factor, with delta-method standard errors and p-values; optionally their correlations. |
+| `sdtri` | Standard deviations of random parameters from a Cholesky factor, with delta-method standard errors and p-values; optionally their correlations. Until 18 November 2026 it returned the mean and the standard deviation of 10,000 simulated values instead, which is too large when a standard deviation is small or imprecise. This concerns the printed standard deviations of all models with correlated coefficients (`FullCov = 1`); the [CHANGELOG of DCE](https://github.com/czaj/DCE/blob/master/CHANGELOG.md) (table B) shows how to recompute them from saved results. |
 | `hybridLatentMoments`, `R2_hybrid`, `mdcevDemand` | Helpers of the hybrid choice models and of MDCEV demand prediction in DCE. |
 
 ### Output
@@ -110,7 +114,21 @@ Screen output saved to: C:\full\path\output\myscript_20261224_141500.txt
 
 each with the full path and nothing after it; the second line is there only while the screen output is being saved. In the MATLAB desktop on Windows the paths are links that open the files, everywhere else plain text. The estimators of DCE and CDM return the same paths in `Results.OutputFile` (`''` if the file could not be written, which gives a warning and does not stop the estimation) and `Results.OutputLog` (`''` without a log). With `EstimOpt.Display = 0` they print no table and write no results file, and do not return the two fields.
 
-The files go to `EstimOpt.OutputDir`, by default the folder `output` next to the script that was started. The results file is `<model>_results_<EstimOpt.ProjectName>.xlsx`, or `EstimOpt.OutputFilePrefix` when that is set. An existing file of the same name is replaced; with `EstimOpt.xlsOverwrite = 0` it is kept and `(1)`, `(2)`, ... is added to the new name. The log is a MATLAB diary, `<script>_<date>_<time>.txt`, started by the DataClean function (`setupDceOutputDefaults`); `EstimOpt.OutputLogFile` names it, `EstimOpt.SaveTxtOutput = 0` switches it off, and a diary that is already on is used instead.
+The files go to `EstimOpt.OutputDir`, by default the folder `output` next to the script that was started. The results file is `<model>_results_<EstimOpt.ProjectName>.xlsx`, or `EstimOpt.OutputFilePrefix` when that is set.
+
+**An existing results file is not replaced**: `(1)`, `(2)`, ... is added to the name of the new one, and the output names both. `EstimOpt.xlsOverwrite = 1` replaces the file (the default until December 2026); in a loop, `EstimOpt.Display = 0` writes none. There is one exception. When a model is estimated in stages, for example with trust-region and then with quasi-newton, and the second run continues from the first one (next section) with nothing but settings of the optimizer, starting values or `Display` changed, its file replaces that of the first run, and the output says so: `This run replaces the file of the previous stage: ...`. When the draws, the seed, `HessEstFix`, `RobustStd` or another option that changes estimates, standard errors or the table is different, both files stay.
+
+The log is a MATLAB diary, `<script>_<date>_<time>.txt`, started by the DataClean function (`setupDceOutputDefaults`); `EstimOpt.OutputLogFile` names it, `EstimOpt.SaveTxtOutput = 0` switches it off, and a diary that is already on is used instead. An existing log is never replaced either.
+
+## Starting values from `B_backup`
+
+`outputf` keeps the parameters of every iteration in the global variable `B_backup`, so that an interrupted estimation is not lost. What the next model does with `B_backup` depends on who filled it (`startFromBackup`; before December 2026 every model with as many parameters started from it):
+
+- **Values that you put there** are the starting values of the next model with as many parameters: `B_backup = [0.16;0.49;0.61]`, `B_backup = Results.MXL_d.bhat`, or a changed copy of what was in it.
+- **Values that an estimation left there** are used when the same model is estimated again with the same data and the same specification, and `Results` with its first run is passed on. The second run then continues from the first one, and the output says `This run continues from the previous run of the same model: its estimates are the starting values (Backup)`. The optimizer, the draws, the standard errors and the output may differ between the runs.
+- In every other case the values that an estimation left are not used, and a line says so if they would fit: the starting values of a model do not depend on what was estimated before it. `EstimOpt.UseBackup = 1` uses them. **This is the way to go on after an interrupted estimation**, and scripts that catch an error and call the model again ("try again with the last B_backup") need it, too. `EstimOpt.UseBackup = 0` never uses them.
+
+Starting values in `Results.<model>.b0` come before all of these. To tell the two kinds apart, the copy in `B_backup` differs from the parameters of the estimation in the last digit of one element (`help startFromBackup`); the estimates themselves are not changed.
 
 ## Format of the data
 
@@ -154,12 +172,14 @@ Options are fields of `EstimOpt`. Set the ones listed here before `DataCleanDCE`
 | `HaltonSkip`, `HaltonLeap` | 0 for Sobol draws (1 otherwise), 0 | skip and leap of the sequence |
 | `Seed1`, `Seed2` | 179424673, 7521436817 | seeds |
 | `NumGrad` | 0 | analytical gradient (1: numerical) |
-| `HessEstFix` | 0 | how the Hessian for the standard errors is obtained (0 to 5, see the DCE documentation) |
+| `HessEstFix` | 5 | how the Hessian for the standard errors is obtained: 5 central differences at the solution, of the analytical gradient or, where a model has none, of the log-likelihood; 3 numerical (slower, more exact than differences of the log-likelihood), 4 analytical, 0 kept from the optimizer (the default until December 2026), 1 and 2 BHHH |
 | `RobustStd` | 0 | no robust (sandwich) standard errors |
 | `NSdSim` | 10000 | draws for simulating standard deviations |
 | `Display` | 1 | print results (0: silent) |
 | `ConstVarActive` | 0 | 1 if there are constraints on parameters (then `fmincon` is used) |
 | `CheckSeparation` | 1 | run `checkDCESeparation` |
+| `xlsOverwrite` | 0 | 1: an existing results file is replaced |
+| `UseBackup` | not set | 1: start from the values that an estimation has left in `B_backup`; 0: never |
 
 `OptimOpt` is an `optimoptions` object for `fminunc` (quasi-newton) with the analytical gradient, at most 10000 iterations, `outputf` as the output function and MATLAB's default tolerances (1e-6). `EstimOpt.FunctionTolerance`, `EstimOpt.StepTolerance` and `EstimOpt.OptimalityTolerance` set the tolerances one by one; `EstimOpt.eps` sets those not given. A value outside the allowed set of `Draws`, `HessEstFix`, `NumGrad`, `ApproxHess`, `RealMin` or `ConstVarActive`, and a `Display` that is not a number, is replaced by the default, with the warning `DCE:InvalidOptionValue` that gives the value and the default used; an empty value (`[]`) counts as not given. The names of variables (`NamesA`, `NamesM`, ...) can be a cell array of texts, a string array or a char array. Both warnings are silent with `EstimOpt.Display = 0` and can be switched off with `warning('off',...)`.
 
