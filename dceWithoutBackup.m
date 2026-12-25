@@ -11,15 +11,24 @@ function varargout = dceWithoutBackup(fun)
 % estimates of another model that was estimated earlier in the session: its
 % log-likelihood would then depend on what was done before. B_backup has its
 % earlier value again afterwards, also after an error.
+%
+% The warnings about the Hessian are off during the call. Of the constants-only
+% model only the log-likelihood is used, and the warnings would carry the name
+% of the model that the user is going to estimate ("MNL: ...").
 
 global B_backup
 saved = B_backup;
-restore = onCleanup(@() restoreBackup(saved)); %#ok<NASGU>
+state = warning;
+restore = onCleanup(@() restoreBackup(saved,state)); %#ok<NASGU>
 B_backup = [];
+for id = {'hessianInverse:InvalidInference','hessianInverse:IllConditioned','hessianInverse:NonFinite','hessianDiagnostics:InformationMatrixEquality'}
+    warning('off',id{1});
+end
 [varargout{1:max(nargout,1)}] = fun();
 end
 
-function restoreBackup(saved)
+function restoreBackup(saved,state)
 global B_backup
 B_backup = saved;
+warning(state);
 end

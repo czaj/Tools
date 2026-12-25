@@ -13,6 +13,9 @@ fmt = format; figs = findall(0,'Type','figure');
 global B_backup %#ok<GVMIS>
 restore = onCleanup(@() cleanup(fmt,figs,B_backup)); %#ok<NASGU>
 B_backup = [];
+for id = {'hessianInverse:InvalidInference','hessianInverse:IllConditioned','hessianInverse:NonFinite','hessianDiagnostics:InformationMatrixEquality'}
+    s = warning('query',id{1}); stateBefore.(strrep(id{1},':','_')) = s.state;
+end
 
 % choice data: 40 respondents x 3 tasks x 3 alternatives
 rng(11); NP = 40; NCT = 3; NAlt = 3; n = NP*NCT*NAlt;
@@ -49,6 +52,10 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     [~,~,Re] = evalc('f{1}(I,E0)');
     assert(isequal(Re.MNL0.bhat,R.MNL0.bhat) && isequal(B_backup,[900;0.01]),'%s: the constants-only model depends on the global B_backup, or changes it.',name);
     B_backup = [];
+    % nobody chose the third alternative: warnings about the constants-only model would carry the name of the model of the user
+    Y3 = Y; Y3(1,:) = Y3(1,:)+Y3(3,:); Y3(3,:) = 0; J = I; J.Y = Y3(:); s = sum(Y3(1:2,:),2);
+    [txt,~,Re] = evalc('f{1}(J,E0)');
+    assert(~contains(txt,'Warning') && abs(Re.MNL0.LL-s'*log(s/sum(s))) < 1e-3,'%s: message about the constants-only model: %s',name,txt);
     % one choice task per respondent, two respondents without an answer
     E1 = E0; E1.NP = NP*NCT; E1.NCT = 1; J = I; J.Y([1:NAlt,2*NAlt+(1:NAlt)]) = NaN;
     [~,Jo,~,Eo] = evalc('f{1}(I,E1)');
@@ -120,7 +127,8 @@ E = E0; E.StepTolerance = 1e-9; E.Draws = 3; E.NSdSim = 500; E.Profile = 2;
 J = I; J.Xu = ones(numel(J.Y)-1,1);
 for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     name = func2str(f{1});
-    [~,~,R,Eo] = evalc('f{1}(I,E0)');
+    [txt,~,R,Eo] = evalc('f{1}(I,E0)');
+    assert(~contains(txt,'Warning'),'%s: message about the constants-only model: %s',name,txt);
     assert(isfinite(R.MDCEV0.LL) && Eo.Draws == 6 && Eo.NSdSim == 1e4 && Eo.Profile == 1 && Eo.HessEstFix == 0,'%s: defaults.',name);
     [~,~,R,Eo,O] = evalc('f{1}(I,E)');
     assert(isfinite(R.MDCEV0.LL) && O.StepTolerance == 1e-9,'%s: StepTolerance.',name);
@@ -148,6 +156,9 @@ for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     E1 = E0; E1.NP = N; E1.NCT = 1; K = I; K.Y(4:6) = 0; K.Xm = []; K.MissingInd = [];
     [~,Ko,R,Eo] = evalc('f{1}(K,E1)');
     assert(Eo.NP == N-1 && isequal(Ko.TIMES,ones(N-1,1)) && isequal(Ko.Y,I.Y([1:3,7:end])) && isfinite(R.MDCEV0.LL),'%s: respondent without quantities, one choice task per respondent.',name);
+end
+for id = {'hessianInverse:InvalidInference','hessianInverse:IllConditioned','hessianInverse:NonFinite','hessianDiagnostics:InformationMatrixEquality'}
+    s = warning('query',id{1}); assert(strcmp(s.state,stateBefore.(strrep(id{1},':','_'))),'The state of the warning %s was not put back.',id{1});
 end
 
 fprintf('DATACLEAN_OPTIONS_TESTS_PASS\n');
