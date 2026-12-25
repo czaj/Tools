@@ -25,6 +25,18 @@ end
 
 % save tmp1
 
+for name = fieldnames(Names)' % names given as strings after the DataClean function (dceCleanOptions converts the others)
+    if isstring(Names.(name{1}))
+        Names.(name{1}) = cellstr(Names.(name{1}));
+    end
+end
+for name = fieldnames(Heads)' % names of covariates in the headings
+    if isstring(Heads.(name{1}))
+        Heads.(name{1})(ismissing(Heads.(name{1}))) = "";
+        Heads.(name{1}) = cellstr(Heads.(name{1}));
+    end
+end
+
 if ~isfield(EstimOpt,'xlsOverwrite')
     EstimOpt.xlsOverwrite = 1;
 end

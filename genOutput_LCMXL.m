@@ -3,6 +3,18 @@ function [ResultsOut,fullSaveName,logFile] = genOutput_LCMXL(EstimOpt, Results, 
 % file. The outputs, the name and the place of the file and the last lines
 % printed are those of genOutput.
 
+for name = fieldnames(Names)' % names given as strings after the DataClean function (dceCleanOptions converts the others)
+    if isstring(Names.(name{1}))
+        Names.(name{1}) = cellstr(Names.(name{1}));
+    end
+end
+for name = fieldnames(Heads)' % names of covariates in the headings
+    if isstring(Heads.(name{1}))
+        Heads.(name{1})(ismissing(Heads.(name{1}))) = "";
+        Heads.(name{1}) = cellstr(Heads.(name{1}));
+    end
+end
+
 if ~isfield(EstimOpt,'xlsOverwrite')
     EstimOpt.xlsOverwrite = 1;
 end

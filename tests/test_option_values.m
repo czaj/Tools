@@ -40,6 +40,11 @@ E = struct('Display',0,'Draws',9);
 assert(isequal(Eo,struct('Display',0)) && isempty(txt)); % replaced all the same with Display = 0
 E = struct('Display',false,'Draws',3,'HessEstFix',5,'NumGrad',true,'ConstVarActive',1,'eps',1e-9,'NoScalingW',1);
 assert(isequal(dceCleanOptions(E),E));
+Eo = dceCleanOptions(struct('NAlt',uint8(3),'NCT',int32(4),'NP',single(5)));
+assert(isa(Eo.NAlt,'double') && isa(Eo.NCT,'double') && isa(Eo.NP,'double') && isequal(Eo,struct('NAlt',3,'NCT',4,'NP',5)));
+% names as strings or in a char array
+Eo = dceCleanOptions(struct('NamesA',["a","b c"],'NamesM',['x ';'yz'],'NamesS',{{"s",'t'}},'NamesC',{{'c';'d'}},'NamesStr','','NamesSites',"x"));
+assert(iscellstr(Eo.NamesA) && iscellstr(Eo.NamesS) && isequal(Eo,struct('NamesA',{{'a','b c'}},'NamesM',{{'x';'yz'}},'NamesS',{{'s','t'}},'NamesC',{{'c';'d'}},'NamesStr','','NamesSites',"x")) && isstring(Eo.NamesSites)); %#ok<ISCLSTR>
 [txt,Eo] = evalc('dceCleanOptions(struct(''ConstVarActive'',2))');
 assert(isempty(fieldnames(Eo)) && contains(txt,'EstimOpt.ConstVarActive = 2 is not a valid value - using 0.'));
 
@@ -90,6 +95,19 @@ for k = 1:size(cleaners,1)
     E = E0; E.Draws = "sobol"; E.Display = 'off'; % the defaults are those of the draws that are used
     [txt,~,~,Eo] = evalc('f(I,E)');
     assert(Eo.Draws == 6 && Eo.NRep == 1024 && Eo.HaltonSkip == 0 && Eo.Display == 1 && count(txt,'is not a valid value') == 2,'%s: texts instead of numbers.',name);
+end
+
+% names of the attributes given as strings, before DataCleanDCE or before the model: the model stopped after the estimation, when the table was built
+work = tempname; mkdir(work); tidyWork = onCleanup(@() rmdir(work,'s')); %#ok<NASGU>
+for names = {["quality";"cost"],["quality","cost"],{"quality","cost"},['quality';'cost   ']}
+    E = opts{1}; E.SaveTxtOutput = 0; E.OutputDir = work; E.ProjectName = 'names'; E.NamesA = names{1};
+    [~,Jo,R,Eo,O] = evalc('DataCleanDCE(data{1},E)'); Eo.HessEstFix = 1; [txt,M] = evalc('MNL(Jo,R,Eo,O)');
+    assert(iscellstr(Eo.NamesA) && any(strcmp(M.R_out(:,1),'cost')) && contains(txt,'quality'),'MNL with names of class %s.',class(names{1})); %#ok<ISCLSTR>
+    if isstring(names{1}) % also the names of covariates, which are in the headings
+        Jo.Xm = repelem(mod((1:NP)',2),NCT*NAlt,1); Eo.NamesM = {'even'}; [~,M] = evalc('MNL(Jo,R,Eo,O)');
+        Eo.NamesA = names{1}; Eo.NamesM = "even"; [~,M2] = evalc('MNL(Jo,R,Eo,O)');
+        assert(isequal(M2.R_out(:,1),M.R_out(:,1)) && isequaln(M2.R_out(1:4,:),M.R_out(1:4,:)) && any(strcmp(M2.R_out,'even'),'all'),'MNL with string names given after DataCleanDCE.'); % names and headings
+    end
 end
 
 fprintf('OPTION_VALUES_TESTS_PASS (4 DataClean functions)\n');

@@ -11,7 +11,10 @@ function EstimOpt = dceCleanOptions(EstimOpt)
 % the warning DCE:InvalidOptionValue, which gives the value and the default
 % that is used instead (dceWarnOptionValue). A number that is not allowed for
 % one of the other options is replaced, with the same warning, where the
-% DataClean functions set the defaults.
+% DataClean functions set the defaults. NAlt, NCT and NP are returned in double
+% precision: MATLAB does not combine integers of different classes. Names of
+% variables (NamesA, NamesM, ...) given as strings or in a char array are
+% returned as a cell array of texts, the form in which the models read them.
 
 for name = {'Display','RobustStd','NoScalingW','eps','FunctionTolerance','StepTolerance','OptimalityTolerance'}
     if isfield(EstimOpt,name{1}) && isempty(EstimOpt.(name{1}))
@@ -34,6 +37,22 @@ for i = 1:size(numbers,1)
     if ~valid
         dceWarnOptionValue(EstimOpt,name,numbers{i,2}); % nothing for an empty value
         EstimOpt = rmfield(EstimOpt,name);
+    end
+end
+for name = {'NAlt','NCT','NP'}
+    if isfield(EstimOpt,name{1}) && isnumeric(EstimOpt.(name{1}))
+        EstimOpt.(name{1}) = double(EstimOpt.(name{1}));
+    end
+end
+for name = {'NamesA','NamesM','NamesS','NamesC','NamesT','NamesU','NamesStr','NamesMea','NamesMeaExp','NamesLV','NamesAlt'}
+    if ~isfield(EstimOpt,name{1}) || isempty(EstimOpt.(name{1}))
+        continue
+    end
+    value = EstimOpt.(name{1});
+    if isstring(value) || ischar(value)
+        EstimOpt.(name{1}) = cellstr(value);
+    elseif iscell(value) && any(cellfun(@isstring,value(:))) % {"quality","cost"}
+        EstimOpt.(name{1}) = cellstr(string(value));
     end
 end
 end
