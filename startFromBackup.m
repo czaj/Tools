@@ -61,10 +61,15 @@ function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,IN
 % model that starts from what an estimation left gets the unchanged values from
 % B_backup_auto. What cannot be recognized as the user's: the values of B_backup
 % itself, typed in again with 17 or more digits with no estimation in between.
+%
+% Auxiliary models (constants only, starting values) run in dceWithoutBackup. It
+% sets B_backup = [] and B_backup_auto = 'aside': as long as B_backup_auto is a
+% text, startFromBackup returns [] and remembers nothing.
 
 global B_backup B_backup_auto %#ok<GVMIS>
 persistent last % data and options of the last run of every model
 b = []; continuedFile = '';
+if ischar(B_backup_auto), return, end % called by dceWithoutBackup
 if nargin < 3 || isempty(model), model = '<model>'; end
 again = false; previousFile = '';
 if nargin >= 5
@@ -120,8 +125,8 @@ found = false; file = '';
 if ~isstruct(R) || ~isscalar(R) || isempty(b), return, end
 for f = fieldnames(R)'
     r = R.(f{1});
-    if isstruct(r) && isscalar(r) && isfield(r,'bhat') && isnumeric(r.bhat) && numel(r.bhat) == numel(b) && ...
-            all(abs(r.bhat(:)-b(:)) <= 1e-9*max(1,abs(b(:)))) % bhat may have been calculated in other units
+    if isstruct(r) && isscalar(r) && isfield(r,'bhat') && isnumeric(r.bhat) && any(numel(r.bhat) == numel(b)+[0 1]) && ... % GMXL adds a fixed gamma at the end
+            all(abs(reshape(r.bhat(1:numel(b)),[],1)-b(:)) <= 1e-9*max(1,abs(b(:)))) % bhat may have been calculated in other units
         found = true;
         if isfield(r,'OutputFile') && ~isempty(r.OutputFile), file = char(r.OutputFile); end
     end

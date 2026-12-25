@@ -59,6 +59,8 @@ for i = 1:size(c,1)
     assert(numel(used) == c{i,4} && (isempty(used) || isequal(used,b)),'Second run (%s): %s used.',c{i,5},mat2str(used,17));
     assert(contains(text,'EstimOpt.UseBackup = 1') == (c{i,4} == 0 && i ~= 12) && contains(text,'This run continues from the previous run of the same model') == (i == 1),'Second run (%s): "%s".',c{i,5},text);
 end
+evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')');
+[~,used] = evalc('startFromBackup(again,3,''mine'',struct(''GMXL_d'',struct(''bhat'',[b;1])),data)'); assert(isequal(used,b),'Second run of GMXL, which adds the fixed gamma to bhat.');
 % ... and it replaces the results file of the first run if nothing but settings of the optimizer differs
 R.mine.OutputFile = 'C:\out\x(1).xlsx'; path = R.mine.OutputFile;
 way = spec; way.StepTolerance = 1e-9; way.FunctionTolerance = 1e-9; way.OptimalityTolerance = 1e-9; way.eps = 1e-9; way.MaxAbsB = 5; way.Display = 0;
@@ -76,6 +78,9 @@ evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct('
 [~,used] = evalc('startFromBackup(again,3,''mine'',R,data)'); assert(isequal(used,-b),'Second run with values of the user.');
 evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b+1,struct(''iteration'',3,''fval'',1),''iter'')'); % another model was estimated in between
 [~,used] = evalc('startFromBackup(again,3,''mine'',R,data)'); assert(isempty(used),'Second run after another model.');
+
+evalc('startFromBackup(spec,3,''mine'',struct,data)'); dceWithoutBackup(@() startFromBackup(other,3,'mine',struct,data)); % an auxiliary run of the same model is not the previous run
+evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); [~,used] = evalc('startFromBackup(again,3,''mine'',R,data)'); assert(isequal(used,b),'Second run after an auxiliary run of the same model.');
 
 % the numbers of the table of iterations
 rosenbrock = @(x) 100*(x(2)-x(1)^2)^2+(1-x(1))^2; steps = zeros(0,2); record = @(x,~,state) recordPoint(x,state);

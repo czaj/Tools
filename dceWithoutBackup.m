@@ -21,7 +21,7 @@ saved = {B_backup,B_backup_auto};
 state = warning;
 restore = onCleanup(@() restoreBackup(saved,state)); %#ok<NASGU>
 B_backup = [];
-B_backup_auto = [];
+B_backup_auto = 'aside'; % startFromBackup returns [], and does not take this run for the previous run of the model
 for id = {'hessianInverse:InvalidInference','hessianInverse:IllConditioned','hessianInverse:NonFinite','hessianDiagnostics:InformationMatrixEquality'}
     warning('off',id{1});
 end
