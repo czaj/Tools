@@ -74,6 +74,9 @@ try
         for i = 1:numel(names)
             unknown{end+1,1} = [checked{s},'.',names{i}]; %#ok<AGROW>
             suggestion = nearestName(names{i},known.(checked{s}));
+            if isempty(suggestion) && ismember(names{i},known.(checked{3-s})) && ~(isstruct(given{3-s}) && isfield(given{3-s},names{i}))
+                suggestion = [checked{3-s},'.',names{i}]; % a field of the other structure that is not given there, such as MissingInd in EstimOpt
+            end
             if isempty(suggestion)
                 others{end+1} = unknown{end}; %#ok<AGROW>
             else
@@ -125,18 +128,24 @@ end
 
 function best = nearestName(name,known)
 % The known name with the smallest edit distance, letter case and underscores
-% ignored, if it is close enough to be a likely misspelling. Among equally
-% close names the one that is closest with case and underscores counts.
+% ignored, if it is close enough to be a likely misspelling: no difference in a
+% name of up to three letters, one letter in a name of up to seven, two in a
+% longer one. More makes another word (NamesSites and NamesStr, gid and ID), and
+% another number at the end another variable of the script (BActive1, Seed3).
+% Among equally close names the one that is closest with case and underscores
+% counts.
 best = '';
 a = lower(strrep(name,'_',''));
-bestKey = [max(1,floor(numel(a)/3)),Inf];
+bestKey = [(numel(a) > 3)+(numel(a) > 7),Inf];
+stem = @(s) regexprep(s,'\d+$','');
+known = setdiff(known,{'DataFile'},'stable'); % only the demo scripts use it
 for i = 1:numel(known)
     b = lower(strrep(known{i},'_',''));
-    if abs(numel(a)-numel(b)) > bestKey(1)
+    if abs(numel(a)-numel(b)) > bestKey(1) || (~strcmp(a,b) && strcmp(stem(a),stem(b)))
         continue
     end
     d = editDistance(a,b);
-    if d > bestKey(1) || d >= max(numel(a),numel(b)) % the second: not one letter in common, as with Z and I
+    if d > bestKey(1)
         continue
     end
     key = [d,editDistance(name,known{i})];
@@ -148,14 +157,18 @@ end
 end
 
 function d = editDistance(a,b)
-% Levenshtein distance between two character vectors.
-previous = 0:numel(b);
+% Letters to add, remove, replace or exchange with their neighbour to get from
+% one character vector to the other.
+D = zeros(numel(a)+1,numel(b)+1);
+D(:,1) = 0:numel(a);
+D(1,:) = 0:numel(b);
 for i = 1:numel(a)
-    current = [i,zeros(1,numel(b))];
     for j = 1:numel(b)
-        current(j+1) = min([previous(j+1)+1,current(j)+1,previous(j)+(a(i) ~= b(j))]);
+        D(i+1,j+1) = min([D(i,j+1)+1,D(i+1,j)+1,D(i,j)+(a(i) ~= b(j))]);
+        if i > 1 && j > 1 && a(i) == b(j-1) && a(i-1) == b(j)
+            D(i+1,j+1) = min(D(i+1,j+1),D(i-1,j-1)+1);
+        end
     end
-    previous = current;
 end
-d = previous(end);
+d = D(end,end);
 end

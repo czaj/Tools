@@ -32,6 +32,16 @@ assert(isequal(unknown,{'EstimOpt.Drws'}) && count(txt,'Warning:') == 1 && conta
 lastwarn('');
 [txt,unknown] = evalc('dceCheckOptions(struct(''Y'',1,''W_for_CT'',1,''Z'',1),struct(''NP'',1,''fnameinput'',''data.mat'',''CovariatesFile'',''x''))');
 assert(isequal(unknown,{'EstimOpt.fnameinput';'EstimOpt.CovariatesFile';'INPUT.W_for_CT';'INPUT.Z'}) && isempty(lastwarn) && count(txt,newline) == 1 && contains(txt,'EstimOpt.fnameinput, EstimOpt.CovariatesFile, INPUT.W_for_CT, INPUT.Z'));
+% fields of existing scripts that resemble a known name (ID, Xa, NamesStr, DataFile, BActive, Seed1) and are not a misspelt one
+own = struct('NP',1,'NamesSites',1,'DATAFile','x.mat','BActive1',1,'Seed3',1);
+[~,unknown] = evalc('dceCheckOptions(struct(''Y'',1,''gid'',1,''X'',1,''Xa2'',1,''altern'',1),own)');
+assert(numel(unknown) == 8 && isempty(lastwarn),'%s',lastwarn);
+% misspelt names: letters left out, added, replaced or exchanged; a field of the other structure
+for c = {'NumGard','NumGrad';'NSDSIM','NSdSim';'SaveXlsx','SaveXLS';'Order','NOrder';'RobustSE','RobustStd';'NRpe','NRep';'MissingInd','INPUT.MissingInd'}'
+    lastwarn(''); evalc('dceCheckOptions(struct(''Y'',1),struct(''NP'',1,c{1},1))');
+    assert(contains(lastwarn,sprintf('EstimOpt.%s is not an option of the package - did you mean %s?',c{1},c{2})),'EstimOpt.%s: %s',c{1},lastwarn);
+end
+lastwarn(''); evalc('dceCheckOptions(struct(''Y'',1,''MissingInd'',0),struct(''NP'',1,''MissingInd'',1))'); assert(isempty(lastwarn)); % INPUT has it, too
 
 % known fields, also those that the functions add themselves
 K = struct('NP',10,'NCT',4,'NAlt',3,'Draws',6,'NamesA',{{'a'}},'NObs',40,'Rows',40,'MissingAlt',[],'OutputDir','x','ProjectName','p');
