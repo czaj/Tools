@@ -51,6 +51,11 @@ assert(isequal(Io,struct('Y',I0.Y,'Xa',I0.Xa,'W',ones(N,1),'MissingInd',zeros(N,
 % other alternatives in every choice task: their order says nothing
 I = I0; I.ALT = ALT; I.ALT(NAlt+1:2*NAlt) = [9 7 8];
 assert(isequal(dceCheckData(I,E0),I) && isempty(lastwarn));
+% the first choice task of a respondent has no answer and no values: what describes the respondent is read from the first row that is used
+I = I0; I.Y(1:NAlt) = NaN; I.Xc = ID; I.W = 1+ID; I.Xc(1:NAlt) = NaN; I.W(1:NAlt) = NaN;
+assert(isequaln(dceCheckData(I,E0),I) && isempty(lastwarn),'%s',lastwarn);
+I = I0; I.MissingInd = double((1:N)' <= NAlt); I.Xc = ID; I.W = 1+ID; I.Xc(1:NAlt) = 0; I.W(1:NAlt) = 0;
+assert(isequal(dceCheckData(I,E0),I) && isempty(lastwarn),'%s',lastwarn);
 
 %% errors
 E = rmfield(E0,'NAlt'); expectError(@() dceCheckData(I0,E),'DCE:Data:Dimensions','EstimOpt.NAlt');
@@ -94,6 +99,7 @@ I = I0; I.ALT = repmat([1;1;2],NCT*NP,1); expectError(@() dceCheckData(I,E0),'DC
 for w = {NaN,-1,Inf}
     I = I0; I.W = ones(N,1); I.W(13) = w{1}; expectError(@() dceCheckData(I,E0),'DCE:Data:Weights','respondent 2 (row 13)');
     I.Y(13:24) = NaN; assert(isequaln(dceCheckData(I,E0),I)); % a respondent without an answer is removed
+    I = I0; I.W = ones(N,1); I.Y(13:15) = NaN; I.W(16) = w{1}; expectError(@() dceCheckData(I,E0),'DCE:Data:Weights','respondent 2 (row 16)'); % the first row that is used
 end
 
 %% warnings: nothing is changed
@@ -112,7 +118,7 @@ assert(isempty(id));
 I.Xc(4:6) = 99; I.Y(4:6) = NaN; % nor is another value in rows that are not used
 [~,~,id] = withWarning(@() dceCheckData(I,E0));
 assert(isempty(id));
-I.Xc(1) = NaN; % but a first row without the value is: that is the row the models read
+I.Xc(1) = NaN; % but a first row without the value is: that is the row the models read, because it is used
 [txt,~,id] = withWarning(@() dceCheckData(I,E0));
 assert(strcmp(id,'DCE:Data:VariesWithinRespondent') && contains(txt,'INPUT.Xc: 1 of 5 respondents'));
 I = I0; I.Xa(5,2) = NaN;
@@ -200,6 +206,13 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     I = I0; I.Y(1:NAlt*NCT) = NaN; [~,Ic,Rc] = evalc('f{1}(I,E0)');
     I.Y = I.Y'; I.W = ones(1,N); I.MissingInd = double(isnan(I.Y)); I.ID = ID'; [~,Ir,Rr] = evalc('f{1}(I,E0)');
     assert(isequal(Ir.Y,Ic.Y) && isequal(Rr.MNL0.LL,Rc.MNL0.LL) && isequal(Ir.ID,ID(NAlt*NCT+1:end)),'%s: rows instead of columns.',name);
+    % the first choice task of some respondents has no answer and no values in the other columns, one respondent is removed
+    w = .5+mod((1:NP)',4); long = @(x) kron(x,ones(NAlt*NCT,1)); gone = repmat((1:NAlt*NCT)' <= NAlt,NP,1) & mod(ID,3) == 0;
+    I = I0; I.Y(gone) = NaN; I.Y(ID == 5) = NaN; I.W = long(w); [~,Ic,Rc] = evalc('f{1}(I,E0)');
+    for none = [NaN 0]
+        J = I; J.W(gone) = none; [txt,Io,R] = evalc('f{1}(J,E0)');
+        assert(isequal(Io.W,Ic.W) && isequal(R.MNL0.LL,Rc.MNL0.LL) && ~contains(txt,'Warning:'),'%s: weights of respondents whose first choice task has no answer.',name);
+    end
 end
 for f = {@DataCleanDCE_MDCEV,@DataCleanVCE}
     I = I0; I.Y = rand(N,1); I.priceMat = ones(N,1); I.I = 100*ones(N,1); I.ID = ID(end:-1:1); I.ID(1:2) = I.ID([10 11]);

@@ -18,7 +18,7 @@ function INPUT = dceCheckData(INPUT,EstimOpt,caller,choices)
 %                                W, MissingInd, ID, CT or ALT do not have
 %                                NAlt*NCT*NP rows
 %     DCE:Data:Weights           INPUT.W has NaN, Inf or a negative weight in the
-%                                first row of a respondent
+%                                first row of a respondent that is used
 %     DCE:Data:MissingInd        INPUT.MissingInd has values other than 0 and 1
 %     DCE:Data:YCoding           INPUT.Y has values other than 0, 1 and NaN in
 %                                rows that are not marked in INPUT.MissingInd
@@ -44,9 +44,9 @@ function INPUT = dceCheckData(INPUT,EstimOpt,caller,choices)
 %                                not depend on it, the log-likelihood at constants
 %                                and McFadden's pseudo-R2 do
 %     DCE:Data:VariesWithinRespondent  INPUT.Xc, Xstr, Xmea, Xmea_exp, Xt or W,
-%                                which the models read from the first row of each
-%                                respondent, have another value in a later row that
-%                                is used
+%                                which are read from the first row of each
+%                                respondent that is used, have another value in a
+%                                later row that is used
 %     DCE:Data:XaNotFinite       INPUT.Xa has NaN or Inf in a row that is used
 %
 %   INPUT.ID, INPUT.CT and INPUT.ALT are optional identifiers of the respondent,
@@ -215,13 +215,17 @@ if ~choices
     end
 end
 
+%% the row from which the variables that describe a respondent are read: the first one that is used
+[~,first] = max(reshape(used,NAlt*NCT,NP),[],1);
+first = first(:) + (0:NP-1)'*NAlt*NCT;
+
 %% weights
 if isfield(INPUT,'W') && ~isempty(INPUT.W)
-    w = double(INPUT.W(1:NAlt*NCT:N)); % the row that is read
-    bad = (~isfinite(w(:)) | w(:) < 0) & any(reshape(used,NAlt*NCT,NP),1)'; % respondents without an answer are removed
+    w = double(INPUT.W(first)); % the row that is read
+    bad = (~isfinite(w(:)) | w(:) < 0) & used(first); % respondents without an answer are removed
     if any(bad)
         k = find(bad,1);
-        error('DCE:Data:Weights','INPUT.W must hold finite weights that are not negative. The weight of %d of %d respondents (the value in the first row of each) is not; the first is respondent %d (row %d) with the value %g.',sum(bad),NP,k,(k-1)*NAlt*NCT+1,w(k))
+        error('DCE:Data:Weights','INPUT.W must hold finite weights that are not negative. The weight of %d of %d respondents (the value in the first row of each that is used) is not; the first is respondent %d (row %d) with the value %g.',sum(bad),NP,k,first(k),w(k))
     end
 end
 
@@ -293,7 +297,7 @@ if ~isempty(g{3}) % alternatives: no value twice in a choice task, the same orde
     end
 end
 
-%% choices: what the models read once for each respondent, and INPUT.Xa
+%% choices: what is read once for each respondent, and INPUT.Xa
 if choices
     fields = {'Xc','Xstr','Xmea','Xmea_exp','Xt','W'};
     txt = '';
@@ -310,14 +314,14 @@ if choices
             continue
         end
         B = reshape(v,NAlt*NCT,NP,[]);
-        differs = any(any(B ~= B(1,:,:) & ~isnan(B) & reshape(used,NAlt*NCT,NP),1),3); % a row that is used has another value than the first row
+        differs = any(any(B ~= reshape(v(first,:),1,NP,[]) & ~isnan(B) & reshape(used,NAlt*NCT,NP),1),3); % a row that is used has another value than the first of them
         if any(differs)
             k = find(differs,1);
             txt = sprintf('%s INPUT.%s: %d of %d respondents, the first is respondent %d (rows %d to %d).',txt,name,sum(differs),NP,k,(k-1)*NAlt*NCT+1,k*NAlt*NCT);
         end
     end
     if ~isempty(txt)
-        warning('DCE:Data:VariesWithinRespondent','Variables that the models read from the first row of each respondent differ between the rows of a respondent.%s Either they are not characteristics of the respondent, or the rows are not sorted by respondent, or EstimOpt.NAlt*EstimOpt.NCT = %d is not the number of rows of a respondent.',txt,NAlt*NCT)
+        warning('DCE:Data:VariesWithinRespondent','Variables that are read from one row of each respondent, the first that is used, differ between the rows of a respondent.%s Either they are not characteristics of the respondent, or the rows are not sorted by respondent, or EstimOpt.NAlt*EstimOpt.NCT = %d is not the number of rows of a respondent.',txt,NAlt*NCT)
     end
     bad = used & any(~isfinite(double(INPUT.Xa)),2);
     if any(bad)

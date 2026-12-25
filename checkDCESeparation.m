@@ -56,9 +56,9 @@ if ~isempty(utilityX)
     end
 end
 
-[Xmea,missingMea] = respondentMatrix(getField(INPUT,'Xmea'),EstimOpt,getField(EstimOpt,'MissingIndMea'));
-[XmeaExp,~] = respondentMatrix(getField(INPUT,'Xmea_exp'),EstimOpt,[]);
-[Xstr,~] = respondentMatrix(getField(INPUT,'Xstr'),EstimOpt,[]);
+[Xmea,missingMea] = respondentMatrix(getField(INPUT,'Xmea'),EstimOpt,getField(EstimOpt,'MissingIndMea'),validChoice);
+[XmeaExp,~] = respondentMatrix(getField(INPUT,'Xmea_exp'),EstimOpt,[],validChoice);
+[Xstr,~] = respondentMatrix(getField(INPUT,'Xstr'),EstimOpt,[],validChoice);
 
 if ~isempty(Xstr)
     namesStr = optNames(EstimOpt,'NamesStr',size(Xstr,2),'Xstr');
@@ -330,7 +330,7 @@ for j = 1:nA
 end
 end
 
-function [X,missing] = respondentMatrix(Xin,EstimOpt,missingIn)
+function [X,missing] = respondentMatrix(Xin,EstimOpt,missingIn,used)
 X = [];
 missing = [];
 if isempty(Xin)
@@ -342,6 +342,10 @@ if size(Xin,1) == EstimOpt.NP
     X = Xin;
 elseif size(Xin,1) == rowPerP*EstimOpt.NP
     idx = (1:rowPerP:size(Xin,1))';
+    if numel(used) == size(Xin,1)
+        [~,first] = max(reshape(used,rowPerP,[]),[],1); % the first row of each respondent that is used, as in the models
+        idx = idx + first(:) - 1;
+    end
     X = Xin(idx,:);
     usedLong = true;
 else

@@ -226,7 +226,8 @@ if isfield(INPUT,'W') && ~isempty(INPUT.W)
         INPUT.W = INPUT.W(:);
 %         INPUT.W = INPUT.W(INPUT.Y(:)==1);
 %         INPUT.W = INPUT.W(1:EstimOpt.NCT:end);
-        INPUT.W = INPUT.W(1:EstimOpt.NCT.*EstimOpt.NAlt:end);
+        [~,FirstRow] = max(reshape(INPUT.MissingInd,[EstimOpt.NAlt*EstimOpt.NCT,EstimOpt.NP]) == 0,[],1); % one weight for each respondent: from the first row that is used, as the models read the variables of the respondent
+        INPUT.W = INPUT.W(FirstRow' + (0:EstimOpt.NP-1)'*EstimOpt.NAlt*EstimOpt.NCT);
         if (sum(INPUT.W) ~= EstimOpt.NP) && (~isfield(EstimOpt,'NoScalingW') || EstimOpt.NoScalingW == 0)
             cprintf(rgb('DarkOrange'), ['WARNING: Scaling weights for unit mean. \n'])
             INPUT.W = INPUT.W.*size(INPUT.W,1)./sum(INPUT.W);

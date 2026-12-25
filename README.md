@@ -136,7 +136,7 @@ The files go to `EstimOpt.OutputDir`, by default the folder `output` next to the
 | `DCE:Data:RespondentOrder`, `DCE:Data:TaskOrder`, `DCE:Data:AlternativeOrder` (errors) | `INPUT.ID`, `INPUT.CT` or `INPUT.ALT` is given and does not agree with the order of the rows |
 | `DCE:Data:AlternativeOrder` (warning) | `INPUT.ALT` shows that the alternatives are not in the same order in all choice tasks. The estimates do not depend on it, but the constants-only model takes the alternative from the position of the row, so the log-likelihood at constants and McFadden's pseudo-R2 of all models do |
 | `DCE:Data:Weights` (error) | `INPUT.W` is `NaN`, infinite or negative for a respondent |
-| `DCE:Data:VariesWithinRespondent` (warning) | `INPUT.Xc`, `Xstr`, `Xmea`, `Xmea_exp`, `Xt` or `W`, which the models read from the first row of each respondent, have another value in a later row that is used |
+| `DCE:Data:VariesWithinRespondent` (warning) | `INPUT.Xc`, `Xstr`, `Xmea`, `Xmea_exp`, `Xt` or `W`, which are read from the first row of each respondent that is used (the first choice task with an answer), have another value in a later row that is used |
 | `DCE:Data:XaNotFinite` (warning) | `INPUT.Xa` has `NaN` or `Inf` in a row that is used |
 
 For `DataCleanDCE_MDCEV` and `DataCleanVCE`, whose `INPUT.Y` holds quantities, `INPUT.priceMat` and `INPUT.I` are required too, `DCE:Data:YCoding` means a negative quantity, `DCE:Data:TasksWithoutChoice` (always an error) a choice task without a positive quantity, which MDCEV and MMDCEV do not support, `DCE:Data:AlternativeOrder` is always an error (these models have parameters for each position), and `DCE:Data:Budget` means an expenditure above the budget. `DCE:Data:MultipleChoices` and the two last warnings do not apply.
