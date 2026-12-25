@@ -16,6 +16,13 @@ function H = hessianFromGradient(gradFun,b,BActive)
 % result is symmetrized. Compared with second differences of the objective
 % function (e.g. hessian.m), the error is of the order of the gradient
 % precision and only 2 gradient evaluations per parameter are needed.
+%
+% This step is too long for the coefficient of a variable in large units (a cost
+% in thousands): with values of about 1e5 its standard error was off by 1 to 2
+% percent, with 1e6 by more than 100 percent. A step longer than 1/100 of
+% 1/sqrt(H_jj), the standard error that the parameter would have if the others
+% were known, is therefore shortened to that length and the two gradients are
+% evaluated again.
 
 b = b(:);
 n = numel(b);
@@ -26,13 +33,25 @@ active = BActive(:) ~= 0;
 H = zeros(n);
 for j = find(active)'
     step = eps^(1/3)*max(abs(b(j)),1);
-    bp = b;
-    bm = b;
-    bp(j) = b(j) + step;
-    bm(j) = b(j) - step;
-    gp = gradFun(bp);
-    gm = gradFun(bm);
-    H(:,j) = (gp(:) - gm(:))/(bp(j) - bm(j));
+    for trial = 1:10
+        bp = b;
+        bm = b;
+        bp(j) = b(j) + step;
+        bm(j) = b(j) - step;
+        gp = gradFun(bp);
+        gm = gradFun(bm);
+        h = (gp(:) - gm(:))/(bp(j) - bm(j));
+        longest = 0.01/sqrt(max(h(j),0)); % Inf without a positive curvature: the step stays as it is
+        if any(~isfinite(h))
+            longest = 0; % overflow: far too long
+        end
+        longest = max([longest,step/1000,1e4*eps(b(j))]);
+        if step <= 1.5*longest
+            break
+        end
+        step = longest;
+    end
+    H(:,j) = h;
 end
 H(~active,:) = 0;
 H(:,~active) = 0;
