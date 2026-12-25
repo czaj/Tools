@@ -451,6 +451,9 @@ ResultsOut = [ResultsOut; TailOut];
 
 % Adding statistics if available
 if nargin == 11 
+    if isstring(EstimOpt.NamesA) % given after the DataClean function, as above
+        EstimOpt.NamesA = cellstr(EstimOpt.NamesA);
+    end
     Stats = [{''};{'var.'};EstimOpt.NamesA];
 
     if isfield(Statistics, 'Bounds')

@@ -227,8 +227,8 @@ end
 function rows = collectWordResultsForColumn(content,headerRow,col,digits)
 rows = {};
 for row = headerRow+1:size(content,1)
-    if any(cellfun(@(x) strcmpi(cellText(x),'coef.'),content(row,:)))
-        break
+    if any(cellfun(@(x) strcmpi(cellText(x),'coef.'),content(row,:))) || strcmp(cellText(content{row,1}),'Model diagnostics')
+        break % the next block, or the footer (below it LML has a table of statistics)
     end
     coef = content{row,col};
     se = content{row,col+2};
