@@ -380,7 +380,7 @@ for i=1:DimA
                         Y = Coords.(Template2{i,c})(2);
                     end
                     if c~=1 & ~strcmp(Template2{i,c}, 'NULL')
-                        fprintf('%-*s', 5, ResultsOut{X,Y-1})
+                        fprintf('%-*s', 5, ResultsOut{X+d-1,Y-1})
                     end
                     if strcmp(Template2{i,c}, 'NULL')
                         fprintf('%1s%*s%*s%*s%s',' ',CW(Y+(m-1)*4)+spacing+precision,"     ", CW(Y+(m-1)*4+2)+spacing+precision+4,"       ", CW(Y+(m-1)*4+3)+spacing+precision+2,"       ",'   ')           
