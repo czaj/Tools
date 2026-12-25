@@ -32,5 +32,17 @@ for d = 1:4
     assert(numel(words) == 1+7*NClass && isequal(words(2:7:end),labels(:,d)'),'Labels of %s on the screen: %s; in the returned table: %s.',names{d},strjoin(words(2:7:end),' '),strjoin(labels(:,d)',' '));
     assert(isequal(str2double(words(3:7:end)),(1:NClass)+d/10),'Coefficients of %s on the screen.',names{d});
 end
+% names given as strings
+S = N; for k = fieldnames(N)', S.(k{1}) = string(N.(k{1})); end
+[~,outS] = evalc('genOutput_LCMXL(E,R,head,tail,S,T,T,H,ST)'); assert(isequaln(outS,out),'Names given as strings.');
+% names of any length are followed by a space: the headings of the lower blocks made the first column narrower than the names (Deltadeltadeltan)
+for n = 6:3:24
+    long = [names(1:3);{repmat('d',1,n)}]; for i = 1:NClass, N.(sprintf('Class%d',i)) = long; end
+    lines = strtrim(splitlines(evalc('genOutput_LCMXL(E,R,head,tail,N,T,T,H,ST);')));
+    for d = 1:4
+        words = strsplit(lines{find(startsWith(lines,long{d}),1)});
+        assert(numel(words) == 1+7*NClass && strcmp(words{1},long{d}),'A name of %d letters on the screen: %s',n,strjoin(words(1:2),' '));
+    end
+end
 fprintf('OUTPUT_LCMXL_TESTS_PASS\n');
 end

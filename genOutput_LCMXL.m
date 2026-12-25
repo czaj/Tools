@@ -277,7 +277,7 @@ for i=1:DimA
             name = ' '; 
         end
         if length(name) > (CW(1)+spacing+CW(2)+4+CW(Y))
-            CW(1) = length(name)-(CW(1)+spacing+CW(2)+4+CW(Y))+spacing;
+            CW(1) = CW(1)+length(name)-(CW(1)+spacing+CW(2)+4+CW(Y))+spacing; % wider by what the heading needs
         end
     end
 end
