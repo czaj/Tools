@@ -11,8 +11,9 @@ function [D,TailRows] = dceHessDiagnostics(Results,EstimOpt,W,label,llFun,robust
 %              before any robust sandwich is applied to Results.ihess
 %    EstimOpt - the module's EstimOpt; HessEstFix, NumGrad, BActive, BLimit
 %              and RobustStd are read when present
-%    W       - the weights of the likelihood, as the module's own robust block
-%              uses them; [] or 1 for an unweighted model
+%    W       - the weights of the likelihood, one for each row of the
+%              jacobian; [] or 1 for an unweighted model. As in bhhhHessian
+%              they enter the BHHH matrix once, not squared
 %    label   - model name used in printed messages, e.g. 'LC'
 %    llFun   - (optional) handle @(b) LL(b) returning the negative
 %              log-likelihood per observation (or per respondent) and its
@@ -60,13 +61,15 @@ if HessEstFix == 1 || HessEstFix == 2
 elseif (HessEstFix == 0 || HessEstFix == 5) && isfield(Results,'jacobian') && ...
         ~isempty(Results.jacobian) && ismatrix(Results.jacobian) && ...
         size(Results.jacobian,1) > size(Results.jacobian,2)
-    J = Results.jacobian;                      % already weighted by the module
+    W = W(:);
+    W(W <= 0) = realmin;
+    J = Results.jacobian./sqrt(W);             % the module has multiplied it by the weights
 elseif NumGrad ~= 0
     J = 'not available with a numerical gradient (EstimOpt.NumGrad = 1)';
 elseif nargin >= 5 && ~isempty(llFun) && isfield(Results,'bhat')
     try
         [~,J] = llFun(Results.bhat);
-        J = J.*W;
+        J = J.*sqrt(W);
     catch ME
         J = ['not available - analytical jacobian failed (',ME.message,')'];
     end
