@@ -73,12 +73,22 @@ for name = {'Xm','Xs','Xt','Xc','Xstr','Xmea','Xmea_exp','W'} % one row for each
     I = I0; I.(name{1}) = randn(NP,1); expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount',sprintf('INPUT.%s has 5 rows',name{1}));
     I.(name{1}) = []; assert(isequal(dceCheckData(I,E0),I)); % empty: not given
 end
+for name = {'Y','W','MissingInd'} % an array of another shape with the right number of elements
+    I = I0; I.(name{1}) = reshape(I0.Y,NAlt,[]); expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount',['INPUT.',name{1},' is an array of size [3 20]']);
+end
+I = I0; I.ID = reshape(ID,NAlt,[]); I.CT = reshape(CT,NAlt,[]); I.ALT = reshape(ALT,NAlt,NCT,NP); lastwarn(''); Io = dceCheckData(I,E0); % identifiers: their order is checked
+assert(isequal(Io.ID,ID) && isequal(Io.CT,CT) && isequal(Io.ALT,ALT) && isempty(lastwarn),'%s',lastwarn);
+I.CT = reshape(CT,NAlt,[])'; expectError(@() dceCheckData(I,E0),'DCE:Data:TaskOrder','INPUT.CT has');
+I = I0; I.ID = char("respondent"+(1:NP)'+" "); assert(numel(I.ID) == N); Io = dceCheckData(I,E0); % one text for each respondent
+assert(isequal(Io.ID,(1:NP)') && isempty(lastwarn),'%s',lastwarn);
+I = I0; I.W = ones(NP,1); expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount','has to be called with the original data');
 I = I0; I.MissingInd = zeros(N-1,1); expectError(@() dceCheckData(I,E0),'DCE:Data:RowCount','INPUT.MissingInd');
 I = I0; I.MissingInd = zeros(N,1); I.MissingInd(4) = 2; expectError(@() dceCheckData(I,E0),'DCE:Data:MissingInd','row 4');
 I = I0; I.Y = reshape(repmat(ch,NAlt,1),N,1); % the number of the chosen alternative in every row
 expectError(@() dceCheckData(I,E0),'DCE:Data:YCoding','INPUT.Y must be 1 in the row of the chosen alternative');
 I = I0; I.Y(7) = 0.5; expectError(@() dceCheckData(I,E0),'DCE:Data:YCoding','row 7 with the value 0.5');
 I = I0; I.Y(1:NAlt) = [1;1;0]; expectError(@() dceCheckData(I,E0),'DCE:Data:MultipleChoices','choice task 1 of respondent 1 (rows 1 to 3)');
+I.MissingInd = double((1:N)' <= NAlt); assert(isequal(dceCheckData(I,E0),I)); % what the message recommends for a few choice tasks with two answers
 E = E0; E.NAlt = 4; E.NCT = 3; % a wrong NAlt and NCT with the right product
 expectError(@() dceCheckData(I0,E),'DCE:Data:MultipleChoices','EstimOpt.NAlt = 4');
 p = reshape(permute(reshape(1:N,NAlt,NCT,NP),[2 1 3]),N,1); % rows sorted by respondent, alternative, choice task

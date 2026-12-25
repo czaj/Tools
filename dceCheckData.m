@@ -131,8 +131,12 @@ for i = 1:numel(fields)
     end
 end
 for name = {'Y','W','MissingInd','ID','CT','ALT','priceMat','I'} % a row vector is turned into a column
-    if isfield(INPUT,name{1}) && isrow(INPUT.(name{1})) && numel(INPUT.(name{1})) == N
+    if ~isfield(INPUT,name{1}) || numel(INPUT.(name{1})) ~= N
+        continue
+    elseif isrow(INPUT.(name{1})) || (ismember(name{1},{'ID','CT','ALT'}) && ~ischar(INPUT.(name{1}))) % another order than that of the rows is found by the check of the identifiers
         INPUT.(name{1}) = reshape(INPUT.(name{1}),[],1);
+    elseif ~iscolumn(INPUT.(name{1})) && ~ischar(INPUT.(name{1})) % for example one column for each choice task: the order of its elements is not known
+        error('DCE:Data:RowCount','INPUT.%s is an array of size %s; it has to be one column with a value for every row of the data (%d). %s',name{1},mat2str(size(INPUT.(name{1}))),N,order)
     end
 end
 if size(INPUT.Xa,1) ~= N || numel(INPUT.Y) ~= N
@@ -143,7 +147,11 @@ for i = 1:numel(byRow)
     if ~isfield(INPUT,name) || isempty(INPUT.(name)) || size(INPUT.(name),1) == N || (strcmp(name,'W') && numel(INPUT.W) == N)
         continue
     end
-    error('DCE:Data:RowCount','INPUT.%s has %d rows; it needs one for every row of the data (EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP = %d*%d*%d = %d). The value of a variable that describes the respondent or the choice task is repeated in all of its rows. %s',name,size(INPUT.(name),1),NAlt,NCT,NP,N,order)
+    again = '';
+    if strcmp(name,'W') && numel(INPUT.W) == NP
+        again = 'If these are the weights that a DataClean function has returned: it has to be called with the original data, not with the INPUT that it returns. ';
+    end
+    error('DCE:Data:RowCount','INPUT.%s has %d rows; it needs one for every row of the data (EstimOpt.NAlt*EstimOpt.NCT*EstimOpt.NP = %d*%d*%d = %d). The value of a variable that describes the respondent or the choice task is repeated in all of its rows. %s%s',name,size(INPUT.(name),1),NAlt,NCT,NP,N,again,order)
 end
 
 %% INPUT.MissingInd
@@ -180,7 +188,7 @@ if choices
     multi = chosen > 1 & ~skipped;
     if any(multi)
         t = find(multi,1);
-        error('DCE:Data:MultipleChoices','%d of %d choice tasks have more than one chosen alternative; the first is choice task %d of respondent %d (rows %d to %d). %s',sum(multi),NCT*NP,t-NCT*(ceil(t/NCT)-1),ceil(t/NCT),(t-1)*NAlt+1,t*NAlt,causes)
+        error('DCE:Data:MultipleChoices','%d of %d choice tasks have more than one chosen alternative; the first is choice task %d of respondent %d (rows %d to %d). %s If the format is right and only a few choice tasks have two answers, mark all of their rows in INPUT.MissingInd: they are then not used.',sum(multi),NCT*NP,t-NCT*(ceil(t/NCT)-1),ceil(t/NCT),(t-1)*NAlt+1,t*NAlt,causes)
     end
     if ~any(chosen == 1 & ~skipped)
         error('DCE:Data:NoObservations','No choice task has a chosen alternative (INPUT.Y = 1 in a row that is not marked in INPUT.MissingInd), so there is nothing to estimate. %s',causes)

@@ -130,7 +130,7 @@ The files go to `EstimOpt.OutputDir`, by default the folder `output` next to the
 | `DCE:Data:NotNumeric` (error) | a field is a table, a cell array or something else that is not made of numbers |
 | `DCE:Data:MissingInd` (error) | `INPUT.MissingInd` has values other than 0 and 1 |
 | `DCE:Data:YCoding` (error) | `INPUT.Y` has values other than 0, 1 and `NaN`, for example the number of the chosen alternative |
-| `DCE:Data:MultipleChoices` (error) | a choice task has more than one chosen alternative: the usual sign of a wrong order of the rows or a wrong `NAlt` or `NCT` |
+| `DCE:Data:MultipleChoices` (error) | a choice task has more than one chosen alternative: the usual sign of a wrong order of the rows or a wrong `NAlt` or `NCT`. If the format is right and only a few choice tasks have two answers, mark all of their rows in `INPUT.MissingInd`: they are then not used |
 | `DCE:Data:NoObservations` (error) | no choice task has a chosen alternative |
 | `DCE:Data:TasksWithoutChoice` | a choice task has no chosen alternative and is not marked as missing: an error when `INPUT.MissingInd` is used, otherwise a warning (the task is treated as not answered, as before) |
 | `DCE:Data:RespondentOrder`, `DCE:Data:TaskOrder`, `DCE:Data:AlternativeOrder` (errors) | `INPUT.ID`, `INPUT.CT` or `INPUT.ALT` is given and does not agree with the order of the rows |

@@ -48,7 +48,7 @@ if sum(INPUT.MissingInd) == 0
     INPUT.TIMES = EstimOpt.NCT * ones(EstimOpt.NP,1);
     Y_tmp = reshape(INPUT.Y,[EstimOpt.NAlt,size(INPUT.Y,1)./EstimOpt.NAlt]);
     if sum(INPUT.TIMES) ~= sum(nansum(Y_tmp)>0)
-        cprintf(rgb('DarkOrange'),'WARNING: Dataset not complete (missing Y?) - imputing non-empty EstimOpt.MissingInd.\n')
+        % only respondents without any quantity are left here (dceCheckData stops for a single choice task without one); they are removed below
         INPUT.MissingInd = (nansum(Y_tmp,1) <= 0);
         % Ommit whole CT
         INPUT.MissingInd = repmat(INPUT.MissingInd,[EstimOpt.NAlt,1]);
