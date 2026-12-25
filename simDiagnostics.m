@@ -11,7 +11,10 @@ function [D,TailRows] = simDiagnostics(ess,NRep,rot,label,Thresholds)
 %    rot   - struct with the result of re-evaluating the gradient at the
 %            reported estimate after rotating the respondents' draw blocks:
 %            fields MaxAbsGradient, MaxNewtonStepSE, MedianNewtonStepSE,
-%            Offset and, optionally, ReferenceMaxAbsGradient; or a char/string
+%            Offset, PairedStepSE (the largest step in standard errors with the
+%            gradient of the original draws subtracted, as dceSimDiagnostics
+%            computes it; the only field that raises the warning about draw
+%            sensitivity) and, optionally, ReferenceMaxAbsGradient and Note; or a char/string
 %            explaining why it is unavailable
 %    label - model name used in the printed messages, e.g. 'MXL'
 %    Thresholds - (optional) [MinDraws, MaxShareBelow, MaxShiftSE], default

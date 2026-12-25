@@ -1,7 +1,7 @@
 function new_direc = direcXpnd(direc, bactive)
 
-% direc is K-no.of constranted parameters by 1 parameters
-% bactive is 1 by K vector
+% direc has one column for each free parameter (K - no. of constrained parameters); its rows are kept
+% bactive is 1 by K vector: 1 for a free, 0 for a constrained parameter
 bactive = bactive(:)';
 
 if size(direc,2) ~= (size(bactive,2)-sum(bactive==0))
