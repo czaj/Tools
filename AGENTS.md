@@ -45,6 +45,6 @@ The two lines are printed by `printOutputLinks`, which `genOutput` calls last (R
 
 ## Code written by others: do not edit
 
-`DERIVESTsuite/`, `mmx_package/`, `mtimesx/`, `bubbleplot/`, `Ordered_Probit/`, `cprintf.m`, `rgb.m`, `histcn.m`, `nearestSPD.m`, `normalize2.m`. Of these the packages call only `jacobianest` and `hessian` (DERIVESTsuite), `cprintf`, `rgb` and `nearestSPD`.
+`DERIVESTsuite/`, `mmx_package/`, `mtimesx/`, `bubbleplot/`, `Ordered_Probit/`, `cprintf.m`, `rgb.m`, `histcn.m`, `nearestSPD.m`. Of these the packages call only `jacobianest` and `hessian` (DERIVESTsuite), `cprintf`, `rgb` and `nearestSPD`.
 
 One exception exists and has to be kept: `DERIVESTsuite/derivest.m`, `DERIVESTsuite/jacobianest.m` and `DERIVESTsuite/hessian.m` carry changes marked "Tools modification" (the argument `BActive`, and the treatment of steps at which a function with a floor is flat; README, "Changes to DERIVESTsuite"). Without the second kind `HessEstFix = 2` and `3` return wrong standard errors for likelihoods with a floor and for latent class models. If the suite is ever replaced by a newer release, carry the marked blocks over and run `tests/test_derivest_saturation.m`.
