@@ -23,13 +23,15 @@ function [fullSaveName,note] = writeResultsXlsx(EstimOpt,Results,ResultsOut,file
 %  - when it was written by the previous run of the same model and this run
 %    continues that run with nothing but other settings of the optimizer, for
 %    example trust-region first and then quasi-newton (EstimOpt.ContinuedFile,
-%    which the models take from startFromBackup).
+%    which the models take from startFromBackup; the name of the file is noted
+%    for it in the global B_backup_run).
 % If a file cannot be replaced (e.g. it is open in Excel) the new one gets a
 % number as well, with a warning.
 %
 % note is a line of text about it for the output of the model: which file was
 % replaced or kept, '' if there was none.
 
+global B_backup_run %#ok<GVMIS>
 if nargin < 5 || isempty(saveDir)
     saveDir = pwd;
 end
@@ -54,7 +56,11 @@ fullSaveName = writeFile(EstimOpt,Results,ResultsOut,saveDir,fullSaveName);
 note = '';
 if isempty(fullSaveName)
     return
-elseif strcmpi(fullSaveName,continued)
+end
+if ~isempty(B_backup_run) && isempty(B_backup_run.now.file)
+    B_backup_run.now.file = fullSaveName; % the first file of the run: that of the model itself
+end
+if strcmpi(fullSaveName,continued)
     note = ['This run replaces the file of the previous stage: ' continued];
 elseif ~overwrite && ~strcmpi(fullSaveName,requested)
     note = ['The existing file is kept (EstimOpt.xlsOverwrite = 1 replaces it): ' requested];

@@ -22,8 +22,8 @@ function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,IN
 %    b - the values of B_backup as a column (a matrix as it is), or [] when
 %        there are none that fit, when they are left aside, or when the user
 %        gave starting values in Results_old.<model>.b0, which come first
-%    continuedFile - the results file of the previous run, if this run
-%        continues it (see below) and nothing but settings of the optimizer
+%    continuedFile - the results file that the previous run has written, if this
+%        run continues it (see below) and nothing but settings of the optimizer
 %        differs, otherwise ''. writeResultsXlsx replaces this file; every
 %        other existing file is kept
 %
@@ -34,9 +34,9 @@ function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,IN
 % Values that an estimation left there (outputf keeps the parameters of every
 % iteration in it, see keepBackup) are used
 %  - when the same model is estimated again with the same data and the same
-%    specification, and Results has the results of the first run. The second run
-%    then continues from the first one, and a line says so. For example with
-%    another algorithm:
+%    specification, no other model has been estimated since, and Results has the
+%    results of the first run. The second run then continues from the first one,
+%    and a line says so. For example with another algorithm:
 %       OptimOpt.Algorithm = 'trust-region'; OptimOpt.Hessian = 'user-supplied';
 %       Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);
 %       OptimOpt.Algorithm = 'quasi-newton'; OptimOpt.Hessian = 'off';
@@ -60,26 +60,40 @@ function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,IN
 % estimates (bhat), their standard errors and the results file are not, and a
 % model that starts from what an estimation left gets the unchanged values from
 % B_backup_auto. What cannot be recognized as the user's: the values of B_backup
-% itself, typed in again with 17 or more digits with no estimation in between.
+% itself, put back (x = B_backup; ... B_backup = x) or typed in again with 17 or
+% more digits, with no estimation in between.
+%
+% Which run has left them is in a third global, B_backup_run: startFromBackup
+% notes there the model, the data and the options of the run that starts (now),
+% keepBackup that this run has left its parameters, writeResultsXlsx the name of
+% its results file. A run that stops before its first iteration leaves nothing:
+% what is in B_backup then still belongs to the run before it (source).
 %
 % Auxiliary models (constants only, starting values) run in dceWithoutBackup. It
 % sets B_backup = [] and B_backup_auto = 'aside': as long as B_backup_auto is a
-% text, startFromBackup returns [] and remembers nothing.
+% text, startFromBackup returns [] and notes nothing.
 
-global B_backup B_backup_auto %#ok<GVMIS>
-persistent last % data and options of the last run of every model
+global B_backup B_backup_auto B_backup_run %#ok<GVMIS>
 b = []; continuedFile = '';
-if ischar(B_backup_auto), return, end % called by dceWithoutBackup
+if ischar(B_backup_auto)
+    if isempty(B_backup), return, end % called by dceWithoutBackup
+    B_backup_auto = []; % left so by an auxiliary model that was interrupted; the user has put values into B_backup since then
+end
 if nargin < 3 || isempty(model), model = '<model>'; end
 again = false; previousFile = '';
 if nargin >= 5
     options = fingerprint(EstimOpt);
-    this = {fingerprint(INPUT),withoutOptions(options,'technical'),withoutOptions(options,'optimizer')};
-    if isfield(last,model) && isequaln(last.(model)(1:2),this(1:2))
-        [again,file] = inResults(Results_old,B_backup_auto);
-        if isequaln(last.(model){3},this{3}), previousFile = file; end
+    this = struct('model',{{model,fingerprint(INPUT),withoutOptions(options,'technical')}},'way',withoutOptions(options,'optimizer'),'left',false,'file','');
+    source = [];
+    if ~isempty(B_backup_run)
+        source = B_backup_run.source;
+        if B_backup_run.now.left, source = B_backup_run.now; end
     end
-    last.(model) = this;
+    B_backup_run = struct('now',this,'source',source);
+    if ~isempty(source) && isequaln(source.model,this.model) && inResults(Results_old,B_backup_auto)
+        again = true;
+        if isequaln(source.way,this.way), previousFile = source.file; end
+    end
     if isfield(Results_old,model) && isfield(Results_old.(model),'b0') && any(numel(Results_old.(model).b0) == prodSize(sizes))
         return
     end
@@ -119,16 +133,15 @@ function n = prodSize(sizes)
 if iscell(sizes), n = prod(sizes{1}); else, n = sizes(:); end
 end
 
-function [found,file] = inResults(R,b)
-% Are these the estimates of one of the results that the user passes on? file: the results file of that model.
-found = false; file = '';
+function found = inResults(R,b)
+% Are these the estimates of one of the results that the user passes on?
+found = false;
 if ~isstruct(R) || ~isscalar(R) || isempty(b), return, end
 for f = fieldnames(R)'
     r = R.(f{1});
     if isstruct(r) && isscalar(r) && isfield(r,'bhat') && isnumeric(r.bhat) && any(numel(r.bhat) == numel(b)+[0 1]) && ... % GMXL adds a fixed gamma at the end
             all(abs(reshape(r.bhat(1:numel(b)),[],1)-b(:)) <= 1e-9*max(1,abs(b(:)))) % bhat may have been calculated in other units
-        found = true;
-        if isfield(r,'OutputFile') && ~isempty(r.OutputFile), file = char(r.OutputFile); end
+        found = true; return
     end
 end
 end

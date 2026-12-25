@@ -17,8 +17,11 @@ function marked = keepBackup(b)
 %
 %   Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);
 %   B_backup = Results.MXL_d.bhat;    % starting values for the next model
+%
+% In the global B_backup_run it notes that they come from the run that
+% startFromBackup has noted there.
 
-global B_backup B_backup_auto %#ok<GVMIS>
+global B_backup B_backup_auto B_backup_run %#ok<GVMIS>
 marked = b;
 if ~isempty(b)
     [~,k] = max(abs(b(:)));
@@ -27,6 +30,7 @@ end
 if nargout == 0
     B_backup = marked;
     B_backup_auto = b;
+    if ~isempty(B_backup_run), B_backup_run.now.left = true; end
     clear marked
 end
 end
