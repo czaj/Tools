@@ -24,7 +24,8 @@ function [fullSaveName,note] = writeResultsXlsx(EstimOpt,Results,ResultsOut,file
 %    continues that run with nothing but other settings of the optimizer, for
 %    example trust-region first and then quasi-newton (EstimOpt.ContinuedFile,
 %    which the models take from startFromBackup; the name of the file is noted
-%    for it in the global B_backup_run).
+%    for it in the global B_backup_run). Not when the user has set
+%    EstimOpt.xlsOverwrite = 0.
 % If a file cannot be replaced (e.g. it is open in Excel) the new one gets a
 % number as well, with a warning.
 %

@@ -8,8 +8,9 @@ function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,IN
 % other starting values.
 %
 % Inputs:
-%    EstimOpt    - options of the model; UseBackup and Display are read when
-%                  present
+%    EstimOpt    - options of the model. UseBackup, Display and xlsOverwrite are
+%                  read when present; all options are compared with those of
+%                  the previous run
 %    sizes       - number of parameters of the model, a vector if several
 %                  numbers are right, or {[r c]} for a matrix of r rows and c
 %                  columns
@@ -28,7 +29,8 @@ function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,IN
 %    continuedFile - the results file that the previous run has written, if this
 %        run continues it (see below) and nothing but settings of the optimizer
 %        differs, otherwise ''. writeResultsXlsx replaces this file; every
-%        other existing file is kept
+%        other existing file is kept. Also '' when the user has set
+%        EstimOpt.xlsOverwrite = 0: then this file is kept, too
 %
 % Values that the user put into B_backup are always used, for example
 % B_backup = [0.16;0.49;0.61], B_backup = Results.MXL_d.bhat or a changed copy
@@ -96,7 +98,8 @@ if nargin >= 5
     B_backup_run = struct('now',this,'source',source);
     if ~isempty(source) && isequaln(source.model,this.model) && inResults(Results_old,B_backup_auto)
         again = true;
-        if isequaln(source.way,this.way), previousFile = source.file; end
+        keepAll = isfield(EstimOpt,'xlsOverwrite') && isequal(EstimOpt.xlsOverwrite,0); % set by the user: the default is not filled in
+        if isequaln(source.way,this.way) && ~keepAll, previousFile = source.file; end
     end
     if isfield(Results_old,model) && isfield(Results_old.(model),'b0') && any(numel(Results_old.(model).b0) == prodSize(sizeOfb0))
         return

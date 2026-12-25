@@ -69,7 +69,7 @@ local = spec; local.StartMatFull = 0; evalc('startFromBackup(local,3,''GWMNL'',s
 % ... and it replaces the results file of the first run (the name that writeResultsXlsx has noted) if nothing but settings of the optimizer differs
 path = 'C:\out\x(1).xlsx';
 way = spec; way.StepTolerance = 1e-9; way.FunctionTolerance = 1e-9; way.OptimalityTolerance = 1e-9; way.eps = 1e-9; way.MaxAbsB = 5; way.Display = 0;
-c = {spec,path,'nothing';way,path,'tolerances, Display';setfield(spec,'UseBackup',1),path,'UseBackup = 1';setfield(spec,'UseBackup',0),'','UseBackup = 0'}; %#ok<SFLD>
+c = {spec,path,'nothing';way,path,'tolerances, Display';setfield(spec,'UseBackup',1),path,'UseBackup = 1';setfield(spec,'UseBackup',0),'','UseBackup = 0';setfield(spec,'xlsOverwrite',0),'','xlsOverwrite = 0 set by the user'}; %#ok<SFLD>
 for f = {'NRep',200;'Draws',3;'Seed1',7;'HaltonSkip',9;'HessEstFix',0;'RobustStd',1;'NumGrad',1;'RealMin',1;'NamesA',{'a';'b'};'ProjectName','y';'NSdSim',1e5}', c(end+1,:) = {setfield(spec,f{:}),'',f{1}}; end %#ok<SFLD,AGROW>
 for i = 1:size(c,1)
     evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); S = R; B_backup_run.now.file = path;
