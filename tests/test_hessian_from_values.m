@@ -2,8 +2,9 @@ function test_hessian_from_values
 % hessianFromValues, the Hessian for models without an analytical gradient, against the
 % analytical Hessian of a logit: variables in units from 1e-4 to 1e6 (with the steps of
 % fminunc the standard errors are wrong there), held parameters, a parameter without any
-% effect, one whose effect is below the rounding errors, points that are not finite, and
-% what happens when the Hessian is not positive definite.
+% effect, one whose effect is below the rounding errors, points that are not finite, a model
+% that is only weakly identified, the rounding errors of a large sample, and what happens when
+% the Hessian is not positive definite.
 rng(5); n = 1500; X = [ones(n,1),randn(n,3)]; b = [.3;-.8;.5;.2]; y = rand(n,1) < 1./(1+exp(-X*b)); count = 0;
 b = b+[.004;-.006;.005;.003]; worst = [0 0]; f = @(b,X) sum(log(1+exp(-(2*y-1).*(X*b)))); exact = @(b,X) X'*(X.*(1./(1+exp(-X*b)).*(1-1./(1+exp(-X*b)))));
 for units = {[1 1 1 1],[1 1e2 1e4 1e6],[1e-2 1e-4 1 1e5]}
@@ -22,6 +23,14 @@ assert(isequal(find(any(H))',[1;3;4]') || isequal(find(any(H)),[1 3 4]),'Rows wi
 
 % a limit close to the solution: the steps stay inside
 g = @(x) (x(1)-1)^2*50+(x(2)-2)^2*200+limit(x(1),1.004); H = hessianFromValues(g,[1;2]); assert(max(abs(H-diag([100 400])),[],'all') < 1e-3,'Next to a limit: %s.',mat2str(H,6));
+
+% weakly identified (eigenvalues 2 and 0.0018) and far from a quadratic function: with steps of 2 percent the standard errors were 34 percent off
+g = @(x) cosh(2*(x(1)+x(2)))/4+.00045*(x(1)-x(2))^2; [H,used] = hessianFromValues(g,[0;0]); right = sqrt(diag(inv([1.0009 .9991;.9991 1.0009]))); gap = max(abs(sqrt(diag(inv(H)))./right-1));
+assert(used == 5 && gap < .02,'Weakly identified: used %d, standard errors off by %.2g.',used,gap);
+
+% rounding errors of a large sample (a log-likelihood of a million): a model that is not identified is not taken for a saddle
+far = 0; for i = 1:40, [text,H,used] = evalc('hessianFromValues(@(x) 1e6+(x(1)+x(2))^2+x(3)^2,[i/7;-i/7;0])'); assert(used == 5 && isempty(text),'Large sample, not identified: used %d, "%s".',used,text); far = max(far,max(abs(H-[2 2 0;2 2 0;0 0 2]),[],'all')); end
+assert(far < 3e-6,'Large sample: the Hessian is off by %.2g.',far);
 
 % not positive definite: hessian.m instead, with a message, or not
 g = @(x) x(1)^2-x(2)^2+x(1)*x(2)/4; [text,H,used] = evalc('hessianFromValues(g,[0;0])'); [silent,Q,kept] = evalc('hessianFromValues(g,[0;0],[1 1],false)');

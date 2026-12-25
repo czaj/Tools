@@ -24,9 +24,15 @@ function [H,HessEstFix] = hessianFromValues(fun,b,BActive,repeat)
 % The models take the standard errors from it (EstimOpt.HessEstFix = 5) when
 % they have no analytical gradient that hessianFromGradient could use.
 %
-% The step of each parameter depends on the curvature: it is 0.02/sqrt(H_jj),
-% 2 percent of the standard error that the parameter would have if the others
-% were known, whatever the units of the variable. With the usual step of
+% The step of each parameter depends on the curvature: it is 0.005/sqrt(H_jj),
+% half a percent of the standard error that the parameter would have if the
+% others were known, whatever the units of the variable. In a weakly identified
+% model small errors of the Hessian are large ones of the standard errors: with
+% 2 percent they were off by up to 36 percent in a GMXL whose scaled Hessian has
+% an eigenvalue of 0.001, with half a percent by 1.4. In large samples, with a
+% log-likelihood above 16,000, the steps are longer, 1 percent at 100,000 and 3 at
+% a million: the rounding errors grow with it, while the function comes closer to
+% a quadratic one. With the usual step of
 % eps^(1/4)*max(|b_j|,1), which fminunc takes, the standard error of the
 % coefficient of a variable with values of 1e4 and more is wrong. The number of
 % evaluations is about n^2+4n for n parameters; hessian.m takes ten to twenty
@@ -41,7 +47,7 @@ HessEstFix = 5;
 H = zeros(n);
 f0 = fun(b);
 noise = 1e3*eps(max(abs(f0),1));
-target = 0.02^2; % size of the second difference
+target = max(0.005^2,1e4*noise); % size of the second difference; the noise counts from a log-likelihood of 16384 on
 step = zeros(n,1);
 f1 = zeros(n,1); % sum of the values on both sides
 for j = find(BActive(:) ~= 0)'
