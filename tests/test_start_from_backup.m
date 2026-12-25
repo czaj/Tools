@@ -99,6 +99,11 @@ evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct('
 evalc('startFromBackup(spec,3,''mine'',struct,data)'); dceWithoutBackup(@() startFromBackup(other,3,'mine',struct,data)); % an auxiliary run of the same model is not the previous run
 evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); [~,used] = evalc('startFromBackup(again,3,''mine'',R,data)'); assert(isequal(used,b),'Second run after an auxiliary run of the same model.');
 
+% b0 with more elements than parameters (the fixed gamma of GMXL) comes first as well, and the hint does not propose Results.<model>.b0 = B_backup
+evalc('startFromBackup(spec,3,''mine'',struct,data)'); evalc('outputf(b,struct(''iteration'',3,''fval'',1),''iter'')'); same.mine.b0 = [b;0];
+[text,used] = evalc('startFromBackup(spec,3,''mine'',same,data,4)'); assert(isempty(used) && isempty(text),'Starting values in b0 with a fixed gamma: %s used, "%s".',mat2str(used,17),text);
+[text,used] = evalc('startFromBackup(spec,3,''mine'',struct,data,4)'); assert(isempty(used) && contains(text,'UseBackup = 1') && ~contains(text,'b0'),'Hint for a model with a fixed gamma: "%s".',text);
+
 % the numbers of the table of iterations
 rosenbrock = @(x) 100*(x(2)-x(1)^2)^2+(1-x(1))^2; steps = zeros(0,2); record = @(x,~,state) recordPoint(x,state);
 o = optimoptions('fminunc','Display','off','Algorithm','quasi-newton','OutputFcn',{@outputf,record});

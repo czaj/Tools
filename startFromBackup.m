@@ -1,10 +1,10 @@
-function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
+function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT,sizeOfb0)
 % STARTFROMBACKUP Starting values from the global variable B_backup, or [].
 %
 %   b = startFromBackup(EstimOpt,sizes)
 %   [b,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
 %
-% Every model calls it once, with all five arguments, before it looks for
+% Every model calls it once, with at least five arguments, before it looks for
 % other starting values.
 %
 % Inputs:
@@ -17,6 +17,9 @@ function [b,continuedFile] = startFromBackup(EstimOpt,sizes,model,Results_old,IN
 %                  values, e.g. 'MXL_d'
 %    Results_old - the results that the user gave to the model
 %    INPUT       - the data
+%    sizeOfb0    - (optional) number of elements that Results_old.<model>.b0 has
+%                  to have, if that is not one of sizes (GMXL: the fixed gamma is
+%                  in b0, but not among the parameters)
 %
 % Outputs:
 %    b - the values of B_backup as a column (a matrix as it is), or [] when
@@ -80,6 +83,7 @@ if ischar(B_backup_auto)
     B_backup_auto = []; % left so by an auxiliary model that was interrupted; the user has put values into B_backup since then
 end
 if nargin < 3 || isempty(model), model = '<model>'; end
+if nargin < 6, sizeOfb0 = sizes; end
 again = false; previousFile = '';
 if nargin >= 5
     options = fingerprint(EstimOpt);
@@ -94,7 +98,7 @@ if nargin >= 5
         again = true;
         if isequaln(source.way,this.way), previousFile = source.file; end
     end
-    if isfield(Results_old,model) && isfield(Results_old.(model),'b0') && any(numel(Results_old.(model).b0) == prodSize(sizes))
+    if isfield(Results_old,model) && isfield(Results_old.(model),'b0') && any(numel(Results_old.(model).b0) == prodSize(sizeOfb0))
         return
     end
 end
@@ -117,7 +121,8 @@ if isequaln(B_backup,keepBackup(B_backup_auto)) % left by an estimation
         continuedFile = previousFile;
     elseif ~isequal(request,1)
         b = [];
-        text = ['The parameters that an earlier estimation left in B_backup would fit this model, but are not used as starting values. To use them: EstimOpt.UseBackup = 1 or Results.',model,'.b0 = B_backup'];
+        text = 'The parameters that an earlier estimation left in B_backup would fit this model, but are not used as starting values. To use them: EstimOpt.UseBackup = 1';
+        if any(numel(B_backup) == prodSize(sizeOfb0)), text = [text,' or Results.',model,'.b0 = B_backup']; end
     end
 end
 if ~iscell(sizes)
