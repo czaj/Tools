@@ -88,6 +88,15 @@ for f = {@DataCleanDCE,@DataCleanDCE2}
     Kc = Kn; Kc.Crds = [(1:NP)',-(1:NP)']; Kc.Crds2 = 10*(1:NP)'; Kc.Y(4*NAlt*NCT+(1:NAlt*NCT)) = NaN; % the fifth respondent did not answer
     [~,Jc,~,Ec] = evalc('f{1}(Kc,E0)'); left = [1:4,6:NP]';
     assert(Ec.NP == NP-1 && isequal(Jc.Crds,[left,-left]) && isequal(Jc.Crds2,10*left) && numel(Jc.Y) == n-NAlt*NCT,'%s: INPUT.Crds and Crds2.',name);
+    % EstimOpt.MissingIndMea marks missing answers in INPUT.Xmea (here with the code -99) and is cut together with it, in both of its formats
+    gone = double(mod((1:NP)'+[0 3],7) == 0); mea = 1+mod((1:NP)'.*[2 3],5); mea(gone == 1) = -99; long = @(M) kron(M,ones(NAlt*NCT,1));
+    Km = I; Km.Y = Kc.Y; Km.Xmea = long(mea);
+    for given = {long(gone),gone}
+        Em = E0; Em.MissingIndMea = given{1};
+        [txt,Jm,~,Em] = evalc('f{1}(Km,Em)'); M = double(Em.MissingIndMea);
+        if size(M,1) == NP-1, M = long(M); end
+        assert(isequal(M,long(gone(left,:))) && ~any(Jm.Xmea(M == 0) == -99) && ~contains(txt,'incompatible size'),'%s: EstimOpt.MissingIndMea with %d rows after a respondent was removed.',name,size(given{1},1));
+    end
 end
 % DataCleanDCE2 counts the choices by alternative, not by position, where the alternatives of a task were sorted (here the first one was not available)
 Kn = I; flag = false(NAlt,NP*NCT); flag(1,Y(1,:) == 0 & mod(1:NP*NCT,2) == 0) = true; Kn.Y(flag(:)) = NaN;

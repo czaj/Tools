@@ -105,6 +105,11 @@ if sum(MissingP) > 0 % respondents with 0 NCTs - remove from INPUT
         end
         INPUT.(INPUT_fields{i}) = tmp;
     end
+    if isfield(EstimOpt,'MissingIndMea') && size(EstimOpt.MissingIndMea,1) == numel(MissingPrep) % belongs to INPUT.Xmea: the same rows are removed
+        EstimOpt.MissingIndMea(MissingPrep,:) = [];
+    elseif isfield(EstimOpt,'MissingIndMea') && size(EstimOpt.MissingIndMea,1) == EstimOpt.NP % given with one row for each respondent
+        EstimOpt.MissingIndMea(MissingP(:),:) = [];
+    end
     %cprintf(rgb('DarkOrange'), 'WARNING: Dataset includes %d respondents with 0 completed choice tasks. Adjusting NP from %d to %d .\n', sum(MissingP), EstimOpt.NP, EstimOpt.NP-sum(MissingP))
     cprintf(rgb('DarkOrange'), ['WARNING: Dataset includes ', num2str(sum(MissingP)), ' respondents with 0 completed choice tasks. Adjusting NP from ', num2str(EstimOpt.NP), ' to ',num2str(EstimOpt.NP-sum(MissingP)) ,'.\n'])
     EstimOpt.NP = EstimOpt.NP - sum(MissingP);
