@@ -1,0 +1,154 @@
+function b = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
+% STARTFROMBACKUP Starting values from the global variable B_backup, or [].
+%
+%   b = startFromBackup(EstimOpt,sizes)
+%   b = startFromBackup(EstimOpt,sizes,model,Results_old,INPUT)
+%
+% Every model calls it once, with all five arguments, before it looks for
+% other starting values.
+%
+% Inputs:
+%    EstimOpt    - options of the model; UseBackup and Display are read when
+%                  present
+%    sizes       - number of parameters of the model, a vector if several
+%                  numbers are right, or {[r c]} for a matrix of r rows and c
+%                  columns
+%    model       - field of Results in which the model looks for starting
+%                  values, e.g. 'MXL_d'
+%    Results_old - the results that the user gave to the model
+%    INPUT       - the data
+%
+% Output:
+%    b - the values of B_backup as a column (a matrix as it is), or [] when
+%        there are none that fit, when they are left aside, or when the user
+%        gave starting values in Results_old.<model>.b0, which come first
+%
+% Values that the user put into B_backup are always used, for example
+% B_backup = [0.16;0.49;0.61], B_backup = Results.MXL_d.bhat or a changed copy
+% of what was in it.
+%
+% Values that an estimation left there (outputf keeps the parameters of every
+% iteration in it, see keepBackup) are used
+%  - when the same model is estimated again with the same data and the same
+%    specification, and Results has the results of the first run. The second run
+%    then continues from the first one, and a line says so. For example with
+%    another algorithm:
+%       OptimOpt.Algorithm = 'trust-region'; OptimOpt.Hessian = 'user-supplied';
+%       Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);
+%       OptimOpt.Algorithm = 'quasi-newton'; OptimOpt.Hessian = 'off';
+%       Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);
+%    Options of the optimizer, the draws, the standard errors and the output
+%    may differ;
+%  - on request, with EstimOpt.UseBackup = 1: always when they fit. This is the
+%    way to go on after an interrupted estimation.
+% Otherwise they are left aside, and one line says so and how to use them: the
+% starting values of a model do not depend on what else was estimated before
+% it. With EstimOpt.UseBackup = 0 they are never used. A script that catches an
+% error and calls the model again to go on from the last iteration ("try again
+% with the last B_backup") has to set EstimOpt.UseBackup = 1.
+%
+% How the two kinds are told apart: keepBackup stores the parameters twice, in
+% B_backup and in B_backup_auto, and changes the last digit of one element in
+% B_backup (by 1e-16 of its value). As long as B_backup is this copy, nobody has
+% put anything into it. Without the changed digit B_backup = Results.MXL_d.bhat,
+% written right after that model, would look the same as what the model has left
+% there, and would be ignored. Only the copy in B_backup is changed: the
+% estimates (bhat), their standard errors and the results file are not, and a
+% model that starts from what an estimation left gets the unchanged values from
+% B_backup_auto. What cannot be recognized as the user's: the values of B_backup
+% itself, typed in again with 17 or more digits with no estimation in between.
+
+global B_backup B_backup_auto %#ok<GVMIS>
+persistent last % data and specification of the last run of every model
+b = [];
+if nargin < 3 || isempty(model), model = '<model>'; end
+again = false;
+if nargin >= 5
+    this = {fingerprint(INPUT),fingerprint(withoutTechnicalOptions(EstimOpt))};
+    again = isfield(last,model) && isequaln(last.(model),this) && inResults(Results_old,B_backup_auto);
+    last.(model) = this;
+    if isfield(Results_old,model) && isfield(Results_old.(model),'b0') && any(numel(Results_old.(model).b0) == prodSize(sizes))
+        return
+    end
+end
+if iscell(sizes)
+    fits = isequal(size(B_backup),sizes{1});
+else
+    fits = isvector(B_backup) && any(numel(B_backup) == sizes(:));
+end
+if isempty(B_backup) || ~fits
+    return
+end
+show = ~isfield(EstimOpt,'Display') || ~isequal(EstimOpt.Display,0);
+request = []; if isfield(EstimOpt,'UseBackup'), request = EstimOpt.UseBackup; end
+b = B_backup;
+text = 'Using the starting values from Backup';
+if isequaln(B_backup,keepBackup(B_backup_auto)) % left by an estimation
+    b = B_backup_auto;
+    if again && ~isequal(request,0)
+        text = 'This run continues from the previous run of the same model: its estimates are the starting values (Backup)';
+    elseif ~isequal(request,1)
+        b = [];
+        text = ['The parameters that an earlier estimation left in B_backup would fit this model, but are not used as starting values. To use them: EstimOpt.UseBackup = 1 or Results.',model,'.b0 = B_backup'];
+    end
+end
+if ~iscell(sizes)
+    b = b(:);
+end
+if isempty(b), b = []; end
+if show
+    disp(text)
+end
+end
+
+function n = prodSize(sizes)
+if iscell(sizes), n = prod(sizes{1}); else, n = sizes(:); end
+end
+
+function found = inResults(R,b)
+% Are these the estimates of one of the results that the user passes on?
+found = false;
+if ~isstruct(R) || ~isscalar(R) || isempty(b), return, end
+for f = fieldnames(R)'
+    r = R.(f{1});
+    if isstruct(r) && isscalar(r) && isfield(r,'bhat') && isnumeric(r.bhat) && numel(r.bhat) == numel(b)
+        found = found || all(abs(r.bhat(:)-b(:)) <= 1e-9*max(1,abs(b(:)))); % bhat may have been calculated in other units
+    end
+end
+end
+
+function E = withoutTechnicalOptions(E)
+% Options that can change between two runs of the same model: optimizer, draws, standard errors, output.
+if ~isstruct(E), return, end
+names = fieldnames(E);
+technical = ismember(names,{'UseBackup','NumGrad','ApproxHess','HessEstFix','RobustStd','RealMin','ConstVarActive','eps','MaxAbsB', ...
+    'StopOnExtremeB','ProgressOutputFcn','GPU','Draws','NRep','SobolLayout','Seed1','Seed2','Drawskeep','NSdSim','EffectiveMoments', ...
+    'ImportanceSampling','Scores','ClassScores','R2type','Display','NoOutput','NoSigRows','ProjectName','DataFile','SourceScript', ...
+    'ScriptFile','ScriptPath','SaveTxtOutput','LogFile','DiaryFile','xlsOverwrite','XlsxEngine'}) | ...
+    ~cellfun(@isempty,regexp(names,'^(EM|Hybrid|Halton|IS|LMLSearch|Check|Separation|Names|Output|Plot)|Tolerance$','once'));
+E = rmfield(E,names(technical));
+end
+
+function s = fingerprint(S)
+% Small values as they are; of large arrays the size and some sums of the elements.
+s = struct;
+if ~isstruct(S), return, end
+for f = fieldnames(S)'
+    x = S(1).(f{1});
+    if (isnumeric(x) || islogical(x)) && numel(x) > 1000
+        d = size(x);
+        if ~ismatrix(x) || d(1) < d(2), x = x(:); end
+        w = mod((1:size(x,1))',1009)+1;
+        sums = zeros(4,size(x,2));
+        for k = 1:size(x,2)
+            v = double(full(x(:,k)));
+            v(~isfinite(v)) = 0;
+            sums(:,k) = [sum(v);sum(v.^2);w'*v;sum(~isfinite(x(:,k)))];
+        end
+        x = {d,sums};
+    elseif ~isnumeric(x) && ~islogical(x) && numel(x) > 1000
+        x = size(x);
+    end
+    s.(f{1}) = x;
+end
+end

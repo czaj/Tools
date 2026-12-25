@@ -1,8 +1,15 @@
 function stop = outputf(x,optimvalues,state)
-global B_backup
-persistent LL_backup IterTime
+persistent x_last LL_backup IterTime
 
-% outputf prints per-iteration optimizer progress and keeps B_backup current.
+% outputf prints per-iteration optimizer progress and keeps the current
+% parameters in the global B_backup, for the case that the estimation is
+% interrupted. EstimOpt.UseBackup = 1 makes the next model start from them
+% (startFromBackup).
+% The copy in B_backup differs from the parameters in the last digit of one
+% element (keepBackup). By this startFromBackup can tell what an estimation left
+% there from the same values put there by the user (B_backup =
+% Results.MXL_d.bhat). x, and so the estimates, the standard errors and the
+% results file, are not changed.
 % Date/time is the wall-clock time at which the row was printed.
 
 stop = false;
@@ -17,7 +24,8 @@ switch state
         fprintf('%6s %6s %15s %15s %19s %15s %19s %10s   %19s\n', ...
             'Iter.','Eval.','max|dB|','Step','f(x)','df prev','Opt. Cond.','Iter sec','Date/time');
         LL_backup = NaN;
-        B_backup = x;
+        keepBackup(x);
+        x_last = x;
         IterTime = tic;
 
     case 'iter'
@@ -34,18 +42,19 @@ switch state
         firstorderopt = get_optim_field(optimvalues,'firstorderopt',NaN);
         nowstr = char(datetime('now','Format','yyyy-MM-dd HH:mm:ss'));
 
-        if iteration == 0 || isempty(B_backup) || any(size(B_backup) ~= size(x))
+        if iteration == 0 || isempty(x_last) || any(size(x_last) ~= size(x))
             dB = NaN;
             df = NaN;
         else
-            dB = max(abs(x(:) - B_backup(:)));
+            dB = max(abs(x(:) - x_last(:)));
             df = LL_backup - fval;
         end
 
         fprintf('%6d %6d %15.10f %15.10f %19.10f %15.10f %19.10f %10.4f   %19s\n', ...
             iteration,funccount,dB,stepsize,fval,df,firstorderopt,IterTocNote,nowstr);
 
-        B_backup = x;
+        keepBackup(x);
+        x_last = x;
         LL_backup = fval;
         IterTime = tic;
 
