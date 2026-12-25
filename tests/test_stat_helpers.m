@@ -1,6 +1,7 @@
 function test_stat_helpers
 % pv, star_sig, prop_test2, rakeWeights, RatioDeltaSE, RatioFiellerBounds,
-% RatioQuantile, voung_test and waldtestx against independent computations.
+% RatioQuantile, voung_test and waldtestx against independent computations;
+% vlookup, VarNorm, norm_var and DummyVar with every form of their input.
 
 % pv: two inputs or one two-column matrix
 m = [1.96;-1;0]; s = [1;0.5;1]; ref = 2*(1-normcdf(abs(m)./s));
@@ -105,6 +106,29 @@ ref = (sum(d)-(5-3)/2*log(400))/(sqrt(400)*std(d));
 Vb = [0.04 0.01 0;0.01 0.09 0.02;0 0.02 0.16]; bh = [1;2.4;3.5]; R = [1 -1 0;0 0 1]; hh = R*bh-[0;3];
 [W,p,dF] = waldtestx(@(b) [b(1)-b(2);b(3)-3],bh,inv(Vb));
 assert(abs(W-hh'*((R*Vb*R')\hh)) < 1e-8 && abs(p-(1-chi2cdf(W,2))) < 1e-12 && dF == 2);
+
+% vlookup: one row for every identifier, given as a column or a row, NaN where it is not found
+id = [101;102;103;104]; tab = [10 0;20 1;30 1;40 0];
+for t = {[102;999;104],[102 999 104]}
+    assert(isequaln(vlookup(t{1},id,tab),[20 1;NaN NaN;40 0]),'vlookup: identifiers of size %s.',mat2str(size(t{1})));
+end
+assert(isequaln(vlookup([102 104 999],id,tab),[20 1;40 0;NaN NaN]),'vlookup: the last identifier of a row is not found.');
+
+% VarNorm, norm_var: integer classes are not rounded, single stays single
+x = [31;44;58;67;23]; z = (x-mean(x))/std(x); u = (x-min(x))/(max(x)-min(x));
+for c = {'uint8','int32','int64','double'}
+    y = cast(x,c{1});
+    assert(max(abs(double([VarNorm(y);norm_var(y);norm_var(y,1)])-[z;z;u])) < 1e-12,'VarNorm, norm_var: class %s.',c{1});
+end
+assert(isa(VarNorm(single(x)),'single') && isa(norm_var(single(x)),'single'));
+
+% DummyVar: a cell array of texts is one grouping variable, like a string array; other cell arrays hold several
+g = {'low';'mid';'low';'top'}; D = double(string(g) == ["low" "mid" "top"]);
+for t = {g,g',string(g),categorical(g),{g}}
+    assert(isequal(DummyVar(t{1}),D),'DummyVar: texts of class %s, size %s.',class(t{1}),mat2str(size(t{1})));
+end
+assert(isequal(DummyVar({'rural';'urban area';'rural'},1),[0;1;0]),'DummyVar: texts of different length, ColumnSkip.');
+assert(isequal(DummyVar({[1;2;1;1],g}),[1 0 1 0 0;0 1 0 1 0;1 0 1 0 0;1 0 0 0 1]) && isequal(DummyVar({['F';'M';'F'],['a';'b';'b']}),[1 0 1 0;0 1 0 1;1 0 0 1]),'DummyVar: several grouping variables.');
 
 fprintf('STAT_HELPERS_TESTS_PASS\n');
 end

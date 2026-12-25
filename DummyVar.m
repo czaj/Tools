@@ -96,7 +96,7 @@ function [G, m, n, levelsPerCol] = normalize_group(group)
         m = size(G,1); n = 1;
         levelsPerCol = {levels};
 
-    elseif iscell(group) && ~ischar(group)
+    elseif iscell(group) && ~all(cellfun(@(x) ischar(x) && size(x,1) <= 1,group(:))) % a cellstr is one grouping variable
         % cell array of grouping vectors (possibly mixed types)
         n = numel(group);
         codesAll = cell(1,n);

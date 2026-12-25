@@ -4,6 +4,7 @@ function data_target = vlookup(id_target, id_source, data_source)
 % save tmp1
 
 [~,idx] = ismember(id_target,id_source);
+idx = idx(:); % one row of the result for every identifier, also when they are given as a row
 
 data_target = NaN(size(idx,1),size(data_source,2));
 data_target(idx~=0,:) = data_source(idx(idx~=0),:);

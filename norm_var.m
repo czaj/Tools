@@ -1,5 +1,7 @@
 function X = norm_var(INPUT,varargin) % option 1 for 0-1 normalization
 
+if isinteger(INPUT), INPUT = double(INPUT); end % integer classes round the result
+
 if nargin == 1
     norm_version = 0;
 else
