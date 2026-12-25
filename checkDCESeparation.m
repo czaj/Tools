@@ -62,7 +62,7 @@ end
 
 if ~isempty(Xstr)
     namesStr = optNames(EstimOpt,'NamesStr',size(Xstr,2),'Xstr');
-    D = matrixChecks(D,'Xstr',Xstr,namesStr,true(size(Xstr,1),1),false);
+    D = matrixChecks(D,'Xstr',Xstr,namesStr,true(size(Xstr,1),1),true); % with a constant: the latent variable has the mean 0
 end
 
 if ~isempty(XmeaExp)
@@ -72,7 +72,12 @@ end
 
 if ~isempty(Xmea)
     namesMea = optNames(EstimOpt,'NamesMea',size(Xmea,2),'Xmea');
+    types = getField(EstimOpt,'MeaSpecMatrix'); % usually set later, and then not known here
+    if isscalar(types)
+        types = repmat(types,1,size(Xmea,2));
+    end
     for i = 1:size(Xmea,2)
+        nominal = isnumeric(types) && numel(types) == size(Xmea,2) && types(i) == 1; % multinomial logit: slopes for every category
         y = Xmea(:,i);
         v = isfinite(y);
         if ~isempty(missingMea) && size(missingMea,1) == size(Xmea,1)
@@ -84,13 +89,13 @@ if ~isempty(Xmea)
         if ~isempty(XmeaExp)
             D = separationChecks(D,['measurement ' namesMea{i}],'Xmea_exp',y,XmeaExp,namesMeaExp,v,maxLevels);
             if checkLinear && hasLinprog
-                D = outcomeLinearSeparation(D,['measurement ' namesMea{i}],'Xmea_exp',y,XmeaExp,namesMeaExp,v,maxLevels,tol);
+                D = outcomeLinearSeparation(D,['measurement ' namesMea{i}],'Xmea_exp',y,XmeaExp,namesMeaExp,v,maxLevels,tol,nominal);
             end
         end
         if ~isempty(Xstr)
             D = separationChecks(D,['measurement ' namesMea{i}],'Xstr',y,Xstr,namesStr,v,maxLevels);
             if checkLinear && hasLinprog
-                D = outcomeLinearSeparation(D,['measurement ' namesMea{i}],'Xstr',y,Xstr,namesStr,v,maxLevels,tol);
+                D = outcomeLinearSeparation(D,['measurement ' namesMea{i}],'Xstr',y,Xstr,namesStr,v,maxLevels,tol,nominal);
             end
         end
     end
@@ -166,7 +171,7 @@ if r < p
 end
 end
 
-function D = outcomeLinearSeparation(D,outcomeName,block,y,X,names,valid,maxLevels,tol)
+function D = outcomeLinearSeparation(D,outcomeName,block,y,X,names,valid,maxLevels,tol,nominal)
 if isempty(X) || size(X,1) ~= numel(y)
     return
 end
@@ -176,6 +181,21 @@ Xv = X(valid,:);
 yv = y(valid);
 uy = unique(yv);
 if numel(uy) < 2 || numel(uy) > maxLevels
+    return
+end
+if numel(uy) > 2 && ~nominal
+    % Ordered categories: the slopes are the same for all thresholds, so that a
+    % group which never has the lowest answer, for example, separates nothing.
+    % One linear program: an observation of category k is above threshold k-1
+    % and below threshold k.
+    K = numel(uy);
+    [~,k] = ismember(yv,uy);
+    lower = find(k > 1);
+    upper = find(k < K);
+    A = [Xv(lower,:),-full(sparse((1:numel(lower))',k(lower)-1,1,numel(lower),K-1)); ...
+        -Xv(upper,:),full(sparse((1:numel(upper))',k(upper),1,numel(upper),K-1))];
+    thresholds = arrayfun(@(x) ['threshold ' valueLabel(x)],uy(1:K-1),'UniformOutput',false);
+    D = lpSeparation(D,[block ' -> ' outcomeName],A,[names(:);thresholds(:)],tol);
     return
 end
 Xv = [ones(size(Xv,1),1),Xv];
