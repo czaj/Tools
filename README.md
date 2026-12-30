@@ -4,6 +4,8 @@
 
 MATLAB utilities for choice modelling and statistical inference. Tools is the shared helper library of the packages published at [github.com/czaj](https://github.com/czaj): data preparation and default options for discrete choice models, quasi-random draws, numerical derivatives, checks of the Hessian and of the simulation error, formatted output (screen and `.xlsx`), and a set of small statistical functions.
 
+On its own, Tools is for power users who write their own estimators in MATLAB: its quasi-random draws, numerical derivatives and checks of the Hessian also work with your own likelihood function.
+
 ## Which packages need it
 
 | Package | What it takes from Tools |
