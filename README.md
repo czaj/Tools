@@ -228,7 +228,9 @@ The suite is distributed through the MATLAB Central File Exchange under a BSD li
 
 ## How to cite
 
-Mikołaj Czajkowski, Mateusz Buczyński, Wiktor Budziński, Tools contributors. *Tools: MATLAB utilities for choice modelling and statistical inference*. Zenodo, [doi:10.5281/zenodo.25133482](https://doi.org/10.5281/zenodo.25133482). Source code: [czaj/Tools](https://github.com/czaj/Tools). This DOI covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. Cite the release you used, or give the commit permalink if you used code between releases.
+Czajkowski, M., et al. (2027). *Tools: MATLAB utilities for choice modelling and statistical inference* (Version v1.3.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25133482](https://doi.org/10.5281/zenodo.25133482)
+
+Give the version you used and the year of its release. The DOI above covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. If you used code between releases, give the commit permalink. Source code: [czaj/Tools](https://github.com/czaj/Tools).
 
 - **RatioFiellerBounds: confidence sets for ratios of coefficients.** Fieller (1954). [Some Problems in Interval Estimation](https://doi.org/10.1111/j.2517-6161.1954.tb00159.x).
 
