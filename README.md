@@ -228,7 +228,7 @@ The suite is distributed through the MATLAB Central File Exchange under a BSD li
 
 ## How to cite
 
-Czajkowski, M., & Budziński, W. (2027). *Tools: MATLAB utilities for choice modelling and statistical inference* (Version v1.3.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25133482](https://doi.org/10.5281/zenodo.25133482)
+Czajkowski, M., & Budziński, W. (2027). *Tools: MATLAB utilities for choice modelling and statistical inference* (Version v1.4.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25133482](https://doi.org/10.5281/zenodo.25133482)
 
 Give the version you used and the year of its release. The DOI above covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. If you used code between releases, give the commit permalink. Source code: [czaj/Tools](https://github.com/czaj/Tools).
 
